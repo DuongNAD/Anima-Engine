@@ -521,13 +521,11 @@ export function createAgentPosePool(): AgentPosePool {
  */
 export function createAgentPoseScratch(): AgentPoseScratch {
   const euler = new THREE.Euler(0, 0, 0, 'YXZ');
-  const quat = new THREE.Quaternion();
   const rootQuat = new THREE.Quaternion();
-  const posVec = new THREE.Vector3();
-  const scaleVec = new THREE.Vector3();
-  const halfBackVec = new THREE.Vector3();
   const headVec = new THREE.Vector3();
-  const matrix = new THREE.Matrix4();
+  // Render length and radius of the current creature's segments, indexed like `validSegs`.
+  let segLen = new Float64Array(8);
+  let segRad = new Float64Array(8);
   const grouped = new Map<number, GroupBucket>();
   const groupIds: number[] = [];
   const validSegs: SegmentState[] = [];
@@ -584,6 +582,13 @@ export function createAgentPoseScratch(): AgentPoseScratch {
         ? DEFAULT_FALLBACK_RADIUS
         : DEFAULT_FALLBACK_LENGTH
       : Math.max(isRad ? MIN_SIM_SEGMENT_RADIUS : MIN_SIM_SEGMENT_LENGTH, v)) * s;
+  const growDims = (n: number): void => {
+    if (segLen.length < n) {
+      const cap = Math.max(n, segLen.length * 2);
+      segLen = new Float64Array(cap);
+      segRad = new Float64Array(cap);
+    }
+  };
 
   return {
     run(segments, renderSize, sampleGroundY, outPoses, pool, headDirections, bodyScaleFactor = 1) {
@@ -637,6 +642,7 @@ export function createAgentPoseScratch(): AgentPoseScratch {
 
         let validCount = 0;
         if (isInsideSimBounds(root.x, root.z)) {
+          growDims(rawLen);
           for (let i = 0; i < rawLen; i++) {
             const s = rawList[i];
             if (
@@ -647,6 +653,17 @@ export function createAgentPoseScratch(): AgentPoseScratch {
             ) {
               continue;
             }
+            // `segDim`, written inline (see the note above the segment loop).
+            const len = s.length;
+            const rad = s.radius;
+            segLen[validCount] =
+              (!Number.isFinite(len) || len <= 0
+                ? DEFAULT_FALLBACK_LENGTH
+                : Math.max(MIN_SIM_SEGMENT_LENGTH, len)) * bodyScale;
+            segRad[validCount] =
+              (!Number.isFinite(rad) || rad <= 0
+                ? DEFAULT_FALLBACK_RADIUS
+                : Math.max(MIN_SIM_SEGMENT_RADIUS, rad)) * bodyScale;
             validSegs[validCount++] = s;
           }
         }
@@ -659,15 +676,15 @@ export function createAgentPoseScratch(): AgentPoseScratch {
         const sampledGroundY = sampleGroundY(rootRx, rootRz);
         const groundY = Number.isFinite(sampledGroundY) ? sampledGroundY : 0;
 
-        const rootY = finiteOr(root.y);
+        const rootY = Number.isFinite(root.y) ? root.y : 0;
         const rootRenderLength = segDim(root.length, false, bodyScale);
         const rootRenderRadius = segDim(root.radius, true, bodyScale);
 
         let minBottomOffset = -rootRenderRadius;
         for (let i = 0; i < validCount; i++) {
-          const s = validSegs[i];
+          const sy = validSegs[i].y;
           const bottomOffset =
-            (finiteOr(s.y, rootY) - rootY) * bodyScale - segDim(s.radius, true, bodyScale);
+            ((Number.isFinite(sy) ? sy : rootY) - rootY) * bodyScale - segRad[i];
           if (bottomOffset < minBottomOffset) minBottomOffset = bottomOffset;
         }
         const rootRy = groundY - minBottomOffset;
@@ -693,19 +710,38 @@ export function createAgentPoseScratch(): AgentPoseScratch {
           rootRenderRadius * 2,
           1.5,
         );
+        // Hot loop, run for every segment 30 times a second: it calls no function that takes or
+        // returns a double. `run` is large enough that TurboFan can spend its cumulative inlining
+        // budget before it reaches these call sites (Node 22 / V8 12.4 left 28 hot calls
+        // un-inlined), and a double that crosses a real call boundary is boxed as a HeapNumber:
+        // about 1.4 MB per tick at 1,000 agents. The Euler -> quaternion, matrix compose and
+        // quaternion rotation below are three r184's `Quaternion.setFromEuler` ('YXZ'),
+        // `Matrix4.compose` and `Vector3.applyQuaternion`, in the same operation order, so every
+        // value is bit-identical to the THREE path; `feMem2PosePooling.test.ts` checks it.
         for (let i = 0; i < validCount; i++) {
           const s = validSegs[i];
-          const segLength = segDim(s.length, false, bodyScale);
-          const segRadius = segDim(s.radius, true, bodyScale);
+          const segLength = segLen[i];
+          const segRadius = segRad[i];
 
+          const sy = s.y;
           const rx = rootRx + (s.x - root.x) * bodyScale;
-          const ry = rootRy + (finiteOr(s.y, rootY) - rootY) * bodyScale;
+          const ry = rootRy + ((Number.isFinite(sy) ? sy : rootY) - rootY) * bodyScale;
           const rz = rootRz + (s.z - root.z) * bodyScale;
 
-          eulerYXZToQuaternion(s.yaw, s.pitch, s.roll, quat, euler);
-          posVec.set(rx, ry, rz);
-          scaleVec.set(segRadius, segRadius, segLength);
-          matrix.compose(posVec, quat, scaleVec);
+          // Euler (x, y, z) = (pitch, yaw, roll), order 'YXZ', as in `eulerYXZToQuaternion`.
+          const ex = Number.isFinite(s.pitch) ? s.pitch : 0;
+          const ey = Number.isFinite(s.yaw) ? s.yaw : 0;
+          const ez = Number.isFinite(s.roll) ? s.roll : 0;
+          const c1 = Math.cos(ex / 2);
+          const c2 = Math.cos(ey / 2);
+          const c3 = Math.cos(ez / 2);
+          const s1 = Math.sin(ex / 2);
+          const s2 = Math.sin(ey / 2);
+          const s3 = Math.sin(ez / 2);
+          const qx = s1 * c2 * c3 + c1 * s2 * s3;
+          const qy = c1 * s2 * c3 - s1 * c2 * s3;
+          const qz = c1 * c2 * s3 - s1 * s2 * c3;
+          const qw = c1 * c2 * c3 + s1 * s2 * s3;
 
           const isRootSeg = s === root;
           const segReach =
@@ -713,43 +749,86 @@ export function createAgentPoseScratch(): AgentPoseScratch {
           if (segReach > boundingRadius) boundingRadius = segReach;
 
           const segPose = segmentPoses[i];
+          const ja = segPose.jointAnchor;
           if (!isRootSeg) {
-            halfBackVec.set(0, 0, segLength * 0.5).applyQuaternion(quat);
+            // (0, 0, segLength / 2) rotated by the segment quaternion.
+            const vx = 0;
+            const vy = 0;
+            const vz = segLength * 0.5;
+            const tx = 2 * (qy * vz - qz * vy);
+            const ty = 2 * (qz * vx - qx * vz);
+            const tz = 2 * (qx * vy - qy * vx);
             const jb = jointBufs[i];
-            set3(jb, rx - halfBackVec.x, ry - halfBackVec.y, rz - halfBackVec.z);
+            jb[0] = rx - (vx + qw * tx + qy * tz - qz * ty);
+            jb[1] = ry - (vy + qw * ty + qz * tx - qx * tz);
+            jb[2] = rz - (vz + qw * tz + qx * ty - qy * tx);
             segPose.jointRenderPosition = jb;
             let parentRadius = rootRenderRadius;
             if (s.parent_segment_id !== null && s.parent_segment_id !== undefined) {
               for (let j = validCount - 1; j >= 0; j--) {
                 if (validSegs[j].segment_id === s.parent_segment_id) {
-                  parentRadius = segDim(validSegs[j].radius, true, bodyScale);
+                  parentRadius = segRad[j];
                   break;
                 }
               }
             }
             segPose.jointRenderRadius = Math.min(parentRadius, segRadius) * 0.92;
-            set3(
-              segPose.jointAnchor,
-              finiteOr(s.joint_anchor_x) * bodyScale,
-              finiteOr(s.joint_anchor_y) * bodyScale,
-              finiteOr(s.joint_anchor_z) * bodyScale,
-            );
+            ja[0] = (Number.isFinite(s.joint_anchor_x) ? s.joint_anchor_x : 0) * bodyScale;
+            ja[1] = (Number.isFinite(s.joint_anchor_y) ? s.joint_anchor_y : 0) * bodyScale;
+            ja[2] = (Number.isFinite(s.joint_anchor_z) ? s.joint_anchor_z : 0) * bodyScale;
           } else {
             segPose.jointRenderPosition = null;
             segPose.jointRenderRadius = 0;
-            set3(segPose.jointAnchor, 0, 0, 0);
+            ja[0] = 0;
+            ja[1] = 0;
+            ja[2] = 0;
           }
 
           segPose.segmentId = s.segment_id;
           segPose.parentSegmentId = s.parent_segment_id ?? null;
           segPose.isRoot = isRootSeg;
-          set3(segPose.renderPosition, rx, ry, rz);
-          set4(segPose.quaternion, quat.x, quat.y, quat.z, quat.w);
+          const rp = segPose.renderPosition;
+          rp[0] = rx;
+          rp[1] = ry;
+          rp[2] = rz;
+          const sq = segPose.quaternion;
+          sq[0] = qx;
+          sq[1] = qy;
+          sq[2] = qz;
+          sq[3] = qw;
           segPose.renderLength = segLength;
           segPose.renderRadius = segRadius;
-          const me = matrix.elements;
-          const dstM = segPose.matrixElements;
-          for (let m = 0; m < 16; m++) dstM[m] = me[m];
+
+          // Cylinder matrix: position (rx, ry, rz), rotation q, scale (radius, radius, length).
+          const x2 = qx + qx;
+          const y2 = qy + qy;
+          const z2 = qz + qz;
+          const xx = qx * x2;
+          const xy = qx * y2;
+          const xz = qx * z2;
+          const yy = qy * y2;
+          const yz = qy * z2;
+          const zz = qz * z2;
+          const wx = qw * x2;
+          const wy = qw * y2;
+          const wz = qw * z2;
+          const te = segPose.matrixElements;
+          te[0] = (1 - (yy + zz)) * segRadius;
+          te[1] = (xy + wz) * segRadius;
+          te[2] = (xz - wy) * segRadius;
+          te[3] = 0;
+          te[4] = (xy - wz) * segRadius;
+          te[5] = (1 - (xx + zz)) * segRadius;
+          te[6] = (yz + wx) * segRadius;
+          te[7] = 0;
+          te[8] = (xz + wy) * segLength;
+          te[9] = (yz - wx) * segLength;
+          te[10] = (1 - (xx + yy)) * segLength;
+          te[11] = 0;
+          te[12] = rx;
+          te[13] = ry;
+          te[14] = rz;
+          te[15] = 1;
 
           sortedSegs[i] = segPose;
         }
@@ -810,22 +889,35 @@ export function createAgentPoseScratch(): AgentPoseScratch {
         }
         agentPose.morphologyKey = mc[1];
         agentPose.headSegmentId = mc[2];
-        set3(agentPose.headLocalForward, mc[3], mc[4], mc[5]);
+        const hlf = agentPose.headLocalForward;
+        hlf[0] = mc[3];
+        hlf[1] = mc[4];
+        hlf[2] = mc[5];
 
         clearSlots(sortedSegs, validCount);
 
         agentPose.agentId = agentId;
         agentPose.agentType = root.agent_type ?? null;
-        agentPose.energy = finiteOr(root.energy);
-        agentPose.hydration = finiteOr(root.hydration);
+        agentPose.energy = Number.isFinite(root.energy) ? root.energy : 0;
+        agentPose.hydration = Number.isFinite(root.hydration) ? root.hydration : 0;
         agentPose.segmentCount = validCount;
         agentPose.groundY = groundY;
-        set3(agentPose.rootPosition, rootRx, rootRy, rootRz);
-        set4(agentPose.rootQuaternion, rootQuat.x, rootQuat.y, rootQuat.z, rootQuat.w);
+        const rpos = agentPose.rootPosition;
+        rpos[0] = rootRx;
+        rpos[1] = rootRy;
+        rpos[2] = rootRz;
+        const rq = agentPose.rootQuaternion;
+        rq[0] = rootQuat.x;
+        rq[1] = rootQuat.y;
+        rq[2] = rootQuat.z;
+        rq[3] = rootQuat.w;
         agentPose.rootRenderLength = rootRenderLength;
         agentPose.rootRenderRadius = rootRenderRadius;
         agentPose.boundingRadius = boundingRadius;
-        set3(agentPose.headDirection, headVec.x, headVec.y, headVec.z);
+        const hd = agentPose.headDirection;
+        hd[0] = headVec.x;
+        hd[1] = headVec.y;
+        hd[2] = headVec.z;
 
         outPoses[poseCount++] = agentPose;
       }

@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import v8 from 'node:v8';
 import vm from 'node:vm';
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { SegmentState } from '../../src/types/generated/SegmentState';
 import type { SimulationTickPayload } from '../../src/types/generated/SimulationTickPayload';
@@ -546,5 +547,58 @@ describe('FE-MEM-2: pooled per-tick pose builder and ping-pong snapshot buffer',
     const hotPrepBody = interpSrc.slice(fillStart, prepIntoStart);
     expect(hotPrepBody).not.toContain('Array.from');
     expect(hotPrepBody).not.toMatch(/\bnew\s+(?:Map|Set|THREE)\b/);
+  });
+
+  it('writes the same quaternion, cylinder matrix and rear joint as three, bit for bit', () => {
+    // `buildAgentPosesInto` spells out three's `Quaternion.setFromEuler`, `Matrix4.compose` and
+    // `Vector3.applyQuaternion` so that no double crosses a call boundary in its per-segment loop.
+    // This pins those copies to three itself, so a three upgrade that changes a formula fails here
+    // instead of moving creatures by an ulp. Inputs include non-finite angles and anchors, which take
+    // the fallback branches.
+    const payload = makeMutableThousandAgentPayload(200, 4);
+    const weird = [NaN, Infinity, -0, 1e-9, -7.5, 12.25];
+    payload.segments.forEach((s, k) => {
+      if (k % 7 === 0) s.pitch = weird[k % weird.length];
+      if (k % 11 === 0) s.roll = weird[(k + 1) % weird.length];
+      if (k % 13 === 0) s.yaw = weird[(k + 2) % weird.length];
+      if (k % 5 === 0) s.joint_anchor_x = weird[(k + 3) % weird.length];
+      s.yaw = Number.isFinite(s.yaw) ? s.yaw + k * 0.37 : s.yaw;
+    });
+    const poses = buildAgentPoses(payload.segments, 1200, terrainSampler, payload.head_directions, CREATURE_BODY_SCALE);
+    const simByKey = new Map(payload.segments.map((s) => [s.agent_id * 65536 + s.segment_id, s]));
+    const fin = (v: number) => (Number.isFinite(v) ? v : 0);
+    const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+    const q = new THREE.Quaternion();
+    const m = new THREE.Matrix4();
+    const half = new THREE.Vector3();
+    const mismatches: string[] = [];
+    const check = (label: string, got: number, want: number) => {
+      if (!Object.is(got, want) && mismatches.length < 5) mismatches.push(`${label}: ${got} vs ${want}`);
+    };
+    let checked = 0;
+    for (const pose of poses) {
+      for (const seg of pose.segments) {
+        const sim = simByKey.get(pose.agentId * 65536 + seg.segmentId)!;
+        euler.set(fin(sim.pitch), fin(sim.yaw), fin(sim.roll), 'YXZ');
+        q.setFromEuler(euler);
+        q.toArray().forEach((v, i) => check(`${pose.agentId}/${seg.segmentId} q[${i}]`, seg.quaternion[i], v));
+        m.compose(
+          new THREE.Vector3(...seg.renderPosition),
+          q,
+          new THREE.Vector3(seg.renderRadius, seg.renderRadius, seg.renderLength),
+        );
+        m.elements.forEach((v, i) => check(`${pose.agentId}/${seg.segmentId} m[${i}]`, seg.matrixElements[i], v));
+        if (seg.jointRenderPosition) {
+          half.set(0, 0, seg.renderLength * 0.5).applyQuaternion(q);
+          const [rx, ry, rz] = seg.renderPosition;
+          check(`${pose.agentId}/${seg.segmentId} j0`, seg.jointRenderPosition[0], rx - half.x);
+          check(`${pose.agentId}/${seg.segmentId} j1`, seg.jointRenderPosition[1], ry - half.y);
+          check(`${pose.agentId}/${seg.segmentId} j2`, seg.jointRenderPosition[2], rz - half.z);
+        }
+        checked++;
+      }
+    }
+    expect(mismatches).toEqual([]);
+    expect(checked).toBe(800);
   });
 });
