@@ -12,6 +12,8 @@ import {
   createPoseSnapshotSlot,
   preparePoseSnapshot,
   preparePoseSnapshotInto,
+  slerpDirection3Into,
+  slerpQuatTupleInto,
 } from '../../src/components/Landscape/agentInterpolation';
 import {
   CREATURE_BODY_SCALE,
@@ -22,6 +24,7 @@ import {
   buildMorphologyRestLayout,
   createAgentPosePool,
   createAgentPoseScratch,
+  hypot3,
 } from '../../src/components/Landscape/utils/agentPose';
 import { simScale } from '../../src/components/Landscape/utils/liveAgentTransform';
 import { segment } from '../mocks/segment_fixtures';
@@ -600,5 +603,106 @@ describe('FE-MEM-2: pooled per-tick pose builder and ping-pong snapshot buffer',
     }
     expect(mismatches).toEqual([]);
     expect(checked).toBe(800);
+  });
+
+  it('interpolates with the pre-FE-MEM-2 formulas, bit for bit', () => {
+    // The parity tests above compare the pooled path with itself. This one writes the interpolation
+    // out from the formulas trunk used before FE-MEM-2 (as at `283bd659`), including the
+    // association `(gY + prevLift) + (currLift - prevLift) * alpha` that `0e25d91b` changed by an
+    // ulp, and compares under `Object.is`. It covers the blended branch only: the snap and copy
+    // branches copy values and are covered by the identity tests.
+    const tick1 = makeMutableThousandAgentPayload(300, 3);
+    const tick2 = makeMutableThousandAgentPayload(300, 3);
+    advancePayloadInPlace(tick2, 3);
+    const ground = (rx: number, rz: number) => terrainSampler(rx, rz) * 1.37 - 0.11;
+    const buf = new TickInterpolationBuffer();
+    buf.push(tick1, 100, 1200, ground, CREATURE_BODY_SCALE);
+    buf.push(tick2, 133, 1200, ground, CREATURE_BODY_SCALE);
+    const prevPoses = buildAgentPoses(tick1.segments, 1200, ground, tick1.head_directions, CREATURE_BODY_SCALE);
+    const currPoses = buildAgentPoses(tick2.segments, 1200, ground, tick2.head_directions, CREATURE_BODY_SCALE);
+    const prevById = new Map(prevPoses.map((p) => [p.agentId, p]));
+
+    const bad: string[] = [];
+    const eq = (label: string, got: number, want: number) => {
+      if (!Object.is(got, want) && bad.length < 5) bad.push(`${label}: ${got} vs ${want}`);
+    };
+    let blended = 0;
+    for (const nowMs of [139.1, 145.25, 151.5, 157.75, 163.9]) {
+      const view = buf.sample(nowMs, 1200, ground);
+      const alpha = view.alpha;
+      expect(alpha).toBeGreaterThan(0);
+      expect(alpha).toBeLessThan(1);
+      for (let i = 0; i < currPoses.length; i++) {
+        const c = currPoses[i];
+        const p = prevById.get(c.agentId)!;
+        const d = view.agents[i];
+        const tag = `t${nowMs}/a${c.agentId}`;
+        const rdx = c.rootPosition[0] - p.rootPosition[0];
+        const rdz = c.rootPosition[2] - p.rootPosition[2];
+        const rx = p.rootPosition[0] + rdx * alpha;
+        const rz = p.rootPosition[2] + rdz * alpha;
+        const gY = ground(rx, rz);
+        const prevLift = p.rootPosition[1] - p.groundY;
+        const currLift = c.rootPosition[1] - c.groundY;
+        const ry = gY + prevLift + (currLift - prevLift) * alpha;
+        const groundDelta = gY - (p.groundY + (c.groundY - p.groundY) * alpha);
+        eq(`${tag} rx`, d.rootPosition[0], rx);
+        eq(`${tag} ry`, d.rootPosition[1], ry);
+        eq(`${tag} rz`, d.rootPosition[2], rz);
+        eq(`${tag} groundY`, d.groundY, gY);
+        eq(`${tag} energy`, d.energy, p.energy + (c.energy - p.energy) * alpha);
+        eq(`${tag} hydration`, d.hydration, p.hydration + (c.hydration - p.hydration) * alpha);
+        eq(`${tag} rootLen`, d.rootRenderLength, p.rootRenderLength + (c.rootRenderLength - p.rootRenderLength) * alpha);
+        eq(`${tag} rootRad`, d.rootRenderRadius, p.rootRenderRadius + (c.rootRenderRadius - p.rootRenderRadius) * alpha);
+        const hd: [number, number, number] = [0, 0, 0];
+        slerpDirection3Into(p.headDirection, c.headDirection, alpha, hd);
+        hd.forEach((v, k) => eq(`${tag} head${k}`, d.headDirection[k], v));
+        for (let sIdx = 0; sIdx < c.segments.length; sIdx++) {
+          const cs = c.segments[sIdx];
+          const ps = p.segments.find((x) => x.segmentId === cs.segmentId)!;
+          const ds = d.segments[sIdx];
+          const st = `${tag}/s${cs.segmentId}`;
+          for (let k = 0; k < 3; k++) {
+            const want = ps.renderPosition[k] + (cs.renderPosition[k] - ps.renderPosition[k]) * alpha;
+            eq(`${st} pos${k}`, ds.renderPosition[k], k === 1 ? want + groundDelta : want);
+          }
+          const q: [number, number, number, number] = [0, 0, 0, 1];
+          slerpQuatTupleInto(ps.quaternion, cs.quaternion, alpha, q);
+          q.forEach((v, k) => eq(`${st} q${k}`, ds.quaternion[k], v));
+          const len = ps.renderLength + (cs.renderLength - ps.renderLength) * alpha;
+          eq(`${st} len`, ds.renderLength, len);
+          eq(`${st} rad`, ds.renderRadius, ps.renderRadius + (cs.renderRadius - ps.renderRadius) * alpha);
+          if (!cs.isRoot) {
+            const half = len * 0.5;
+            const [qx, qy, qz, qw] = ds.quaternion;
+            const rp = ds.renderPosition;
+            eq(`${st} j0`, ds.jointRenderPosition[0], rp[0] - half * 2 * (qx * qz + qw * qy));
+            eq(`${st} j1`, ds.jointRenderPosition[1], rp[1] - half * 2 * (qy * qz - qw * qx));
+            eq(`${st} j2`, ds.jointRenderPosition[2], rp[2] - half * (1 - 2 * (qx * qx + qy * qy)));
+            const pjr = ps.jointRenderPosition ? ps.jointRenderRadius : cs.jointRenderRadius;
+            eq(`${st} jr`, ds.jointRenderRadius, pjr + (cs.jointRenderRadius - pjr) * alpha);
+          }
+        }
+        blended++;
+      }
+    }
+    expect(bad).toEqual([]);
+    expect(blended).toBe(1500);
+  });
+
+  it('hypot3 equals Math.hypot under Object.is, including the special values', () => {
+    const special = [0, -0, 5e-324, -5e-324, 1e-310, 0.1, 1, -3, 4, 1e154, 1e308, -1.7976931348623157e308, Infinity, -Infinity, NaN];
+    let seed = 7;
+    const r = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296);
+    let mismatches = 0;
+    const check = (x: number, y: number, z: number) => {
+      if (!Object.is(hypot3(x, y, z), Math.hypot(x, y, z))) mismatches++;
+    };
+    for (const x of special) for (const y of special) for (const z of special) check(x, y, z);
+    for (let i = 0; i < 200_000; i++) {
+      const scale = 10 ** ((r() - 0.5) * 24);
+      check((r() - 0.5) * scale, (r() - 0.5) * scale * r(), i % 5 === 0 ? 0 : (r() - 0.5) * scale);
+    }
+    expect(mismatches).toBe(0);
   });
 });

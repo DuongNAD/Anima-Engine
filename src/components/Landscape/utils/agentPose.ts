@@ -275,6 +275,44 @@ const LOCAL_FORWARD = new THREE.Vector3(0, 0, 1);
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
 const FALLBACK_UP = new THREE.Vector3(1, 0, 0);
 
+/**
+ * `Math.hypot(x, y, z)`, bit for bit on V8, without its allocation (FE-MEM-2).
+ *
+ * Node 22's TurboFan (V8 12.4) does not lower `Math.hypot`; each call goes to the variadic builtin
+ * and allocates (~55 B at a per-segment call site, ~250 KB per frame across the interpolation
+ * buffer at 1,000 agents). This is V8's own algorithm (`builtins/math.tq`, `MathHypot`): scale by
+ * the largest magnitude, Kahan-sum the squares, `sqrt(sum) * max`, with its Infinity, NaN and zero
+ * cases in the same order. `feMem2PosePooling.test.ts` compares it with `Math.hypot` under
+ * `Object.is`. Other engines (WebKit) may round `Math.hypot` differently; this function does not.
+ */
+export function hypot3(x: number, y: number, z: number): number {
+  const ax = Math.abs(x);
+  const ay = Math.abs(y);
+  const az = Math.abs(z);
+  if (ax === Infinity || ay === Infinity || az === Infinity) return Infinity;
+  if (Number.isNaN(ax) || Number.isNaN(ay) || Number.isNaN(az)) return NaN;
+  let max = ax > ay ? ax : ay;
+  if (az > max) max = az;
+  if (max === 0) return 0;
+  let sum = 0;
+  let comp = 0;
+  let n = ax / max;
+  let summand = n * n - comp;
+  let pre = sum + summand;
+  comp = pre - sum - summand;
+  sum = pre;
+  n = ay / max;
+  summand = n * n - comp;
+  pre = sum + summand;
+  comp = pre - sum - summand;
+  sum = pre;
+  n = az / max;
+  summand = n * n - comp;
+  pre = sum + summand;
+  sum = pre;
+  return Math.sqrt(sum) * max;
+}
+
 function finiteOr(value: number, fallback = 0): number {
   return Number.isFinite(value) ? value : fallback;
 }
@@ -745,7 +783,7 @@ export function createAgentPoseScratch(): AgentPoseScratch {
 
           const isRootSeg = s === root;
           const segReach =
-            Math.hypot(rx - rootRx, ry - rootRy, rz - rootRz) + segLength * 0.5 + segRadius;
+            hypot3(rx - rootRx, ry - rootRy, rz - rootRz) + segLength * 0.5 + segRadius;
           if (segReach > boundingRadius) boundingRadius = segReach;
 
           const segPose = segmentPoses[i];

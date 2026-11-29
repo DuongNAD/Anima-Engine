@@ -5,8 +5,8 @@ import {
   copy3,
   createAgentPosePool,
   createAgentPoseScratch,
+  hypot3,
   set3,
-  set4,
   type AgentPoseScratch,
   type AgentRenderPose,
   type GroundHeightSampler,
@@ -96,7 +96,24 @@ export function slerpQuatTupleInto(
   alpha: number,
   out: [number, number, number, number],
 ): [number, number, number, number] {
-  const t = clamp01(alpha);
+  SLERP_T[0] = clamp01(alpha);
+  return slerpQuatTupleIntoT(a, b, out);
+}
+
+/**
+ * The interpolation weight for `slerpQuatTupleIntoT`, passed in a typed array rather than as an
+ * argument: a double that crosses a call TurboFan did not inline is boxed as a HeapNumber, and
+ * `TickInterpolationBuffer.sample` makes this call once per segment per frame (FE-MEM-2).
+ */
+const SLERP_T = new Float64Array(1);
+
+/** `slerpQuatTupleInto` with its already-clamped weight read from `SLERP_T[0]`. */
+function slerpQuatTupleIntoT(
+  a: readonly [number, number, number, number],
+  b: readonly [number, number, number, number],
+  out: [number, number, number, number],
+): [number, number, number, number] {
+  const t = SLERP_T[0];
   const ax = a[0];
   const ay = a[1];
   const az = a[2];
@@ -140,9 +157,15 @@ export function slerpQuatTupleInto(
   const lenSq = ox * ox + oy * oy + oz * oz + ow * ow;
   if (lenSq > 1e-12) {
     const inv = 1 / Math.sqrt(lenSq);
-    set4(out, ox * inv, oy * inv, oz * inv, ow * inv);
+    out[0] = ox * inv;
+    out[1] = oy * inv;
+    out[2] = oz * inv;
+    out[3] = ow * inv;
   } else {
-    set4(out, 0, 0, 0, 1);
+    out[0] = 0;
+    out[1] = 0;
+    out[2] = 0;
+    out[3] = 1;
   }
   return out;
 }
@@ -157,16 +180,32 @@ export function slerpDirection3Into(
   alpha: number,
   out: [number, number, number],
 ): [number, number, number] {
-  const t = clamp01(alpha);
-  const alen = Math.hypot(a[0], a[1], a[2]);
-  const blen = Math.hypot(b[0], b[1], b[2]);
+  SLERP_T[0] = clamp01(alpha);
+  return slerpDirection3IntoT(a, b, out);
+}
+
+/** `slerpDirection3Into` with its already-clamped weight read from `SLERP_T[0]` (see there). */
+function slerpDirection3IntoT(
+  a: readonly [number, number, number],
+  b: readonly [number, number, number],
+  out: [number, number, number],
+): [number, number, number] {
+  const t = SLERP_T[0];
+  const alen = hypot3(a[0], a[1], a[2]);
+  const blen = hypot3(b[0], b[1], b[2]);
   if (alen <= 1e-8 || blen <= 1e-8) {
     if (blen > 1e-8) {
-      set3(out, b[0] / blen, b[1] / blen, b[2] / blen);
+      out[0] = b[0] / blen;
+      out[1] = b[1] / blen;
+      out[2] = b[2] / blen;
     } else if (alen > 1e-8) {
-      set3(out, a[0] / alen, a[1] / alen, a[2] / alen);
+      out[0] = a[0] / alen;
+      out[1] = a[1] / alen;
+      out[2] = a[2] / alen;
     } else {
-      set3(out, 0, 0, 1);
+      out[0] = 0;
+      out[1] = 0;
+      out[2] = 1;
     }
     return out;
   }
@@ -184,13 +223,13 @@ export function slerpDirection3Into(
     let lx = ax + t * (bx - ax);
     let ly = ay + t * (by - ay);
     let lz = az + t * (bz - az);
-    let len = Math.hypot(lx, ly, lz);
+    let len = hypot3(lx, ly, lz);
     if (len <= 1e-6) {
       // Orthogonal fallback in XZ plane so 180-degree flips stay normalized mid-slerp.
       lx = -az;
       ly = 0;
       lz = ax;
-      len = Math.hypot(lx, ly, lz);
+      len = hypot3(lx, ly, lz);
       if (len <= 1e-6) {
         lx = 1;
         ly = 0;
@@ -198,7 +237,9 @@ export function slerpDirection3Into(
         len = 1;
       }
     }
-    set3(out, lx / len, ly / len, lz / len);
+    out[0] = lx / len;
+    out[1] = ly / len;
+    out[2] = lz / len;
     return out;
   }
 
@@ -209,11 +250,15 @@ export function slerpDirection3Into(
   const ox = s0 * ax + s1 * bx;
   const oy = s0 * ay + s1 * by;
   const oz = s0 * az + s1 * bz;
-  const len = Math.hypot(ox, oy, oz);
+  const len = hypot3(ox, oy, oz);
   if (len > 1e-8) {
-    set3(out, ox / len, oy / len, oz / len);
+    out[0] = ox / len;
+    out[1] = oy / len;
+    out[2] = oz / len;
   } else {
-    set3(out, bx, by, bz);
+    out[0] = bx;
+    out[1] = by;
+    out[2] = bz;
   }
   return out;
 }
@@ -484,12 +529,11 @@ function writeRearJointPositionInto(dst: InterpolatedSegmentView): void {
   const qy = dst.quaternion[1];
   const qz = dst.quaternion[2];
   const qw = dst.quaternion[3];
-  set3(
-    dst.jointRenderPosition,
-    dst.renderPosition[0] - halfLen * 2 * (qx * qz + qw * qy),
-    dst.renderPosition[1] - halfLen * 2 * (qy * qz - qw * qx),
-    dst.renderPosition[2] - halfLen * (1 - 2 * (qx * qx + qy * qy)),
-  );
+  const rp = dst.renderPosition;
+  const jp = dst.jointRenderPosition;
+  jp[0] = rp[0] - halfLen * 2 * (qx * qz + qw * qy);
+  jp[1] = rp[1] - halfLen * 2 * (qy * qz - qw * qx);
+  jp[2] = rp[2] - halfLen * (1 - 2 * (qx * qx + qy * qy));
 }
 
 function maxSegLen(arr: readonly AgentRenderPose[]): number {
@@ -717,6 +761,8 @@ export class TickInterpolationBuffer {
 
     let outAgentCount = 0;
     let totalSegments = 0;
+    // The weight for every `slerp*IntoT` call below; nothing in this loop changes it.
+    SLERP_T[0] = alpha;
 
     for (let i = 0; i < currPoses.length; i++) {
       const currAgent = currPoses[i];
@@ -745,28 +791,44 @@ export class TickInterpolationBuffer {
         continue;
       }
 
+      // Every `lerpNum(a, b, alpha)` below is written out as `a + (b - a) * alpha`, the same
+      // expression: this loop runs per frame, and a double passed to a call TurboFan left
+      // un-inlined is boxed as a HeapNumber (FE-MEM-2; Node 22 / V8 12.4 boxed ~250 KB per frame
+      // at 1,000 agents).
       dst.agentId = currAgent.agentId;
       dst.agentType = currAgent.agentType;
-      dst.energy = lerpNum(prevAgent.energy, currAgent.energy, alpha);
-      dst.hydration = lerpNum(prevAgent.hydration, currAgent.hydration, alpha);
+      const pe = prevAgent.energy;
+      dst.energy = pe + (currAgent.energy - pe) * alpha;
+      const ph = prevAgent.hydration;
+      dst.hydration = ph + (currAgent.hydration - ph) * alpha;
       dst.segmentCount = currAgent.segmentCount;
 
       const rx = pr[0] + rdx * alpha;
       const rz = pr[2] + rdz * alpha;
       const gY = sampleGroundY(rx, rz);
-      const ry = gY + lerpNum(pr[1] - prevAgent.groundY, cr[1] - currAgent.groundY, alpha);
-      const groundDelta = gY - lerpNum(prevAgent.groundY, currAgent.groundY, alpha);
+      // `(gY + pLift) + ...`, the association trunk used before FE-MEM-2 (`0e25d91b` wrote
+      // `gY + lerpNum(...)`, which rounds differently by an ulp).
+      const pLift = pr[1] - prevAgent.groundY;
+      const cLift = cr[1] - currAgent.groundY;
+      const ry = gY + pLift + (cLift - pLift) * alpha;
+      const pg = prevAgent.groundY;
+      const groundDelta = gY - (pg + (currAgent.groundY - pg) * alpha);
 
       dst.groundY = gY;
-      set3(dst.rootPosition, rx, ry, rz);
-      dst.rootRenderLength = lerpNum(prevAgent.rootRenderLength, currAgent.rootRenderLength, alpha);
-      dst.rootRenderRadius = lerpNum(prevAgent.rootRenderRadius, currAgent.rootRenderRadius, alpha);
+      const drt = dst.rootPosition;
+      drt[0] = rx;
+      drt[1] = ry;
+      drt[2] = rz;
+      const prl = prevAgent.rootRenderLength;
+      dst.rootRenderLength = prl + (currAgent.rootRenderLength - prl) * alpha;
+      const prr = prevAgent.rootRenderRadius;
+      dst.rootRenderRadius = prr + (currAgent.rootRenderRadius - prr) * alpha;
       dst.boundingRadius = Math.max(prevAgent.boundingRadius, currAgent.boundingRadius);
       dst.morphologyKey = currAgent.morphologyKey;
       dst.morphologySegments = currAgent.segments;
       dst.headSegmentId = currAgent.headSegmentId;
       copy3(currAgent.headLocalForward, dst.headLocalForward);
-      slerpDirection3Into(prevAgent.headDirection, currAgent.headDirection, alpha, dst.headDirection);
+      slerpDirection3IntoT(prevAgent.headDirection, currAgent.headDirection, dst.headDirection);
 
       const currSegs = currAgent.segments;
       const dstSegs = dst.segments;
@@ -787,18 +849,23 @@ export class TickInterpolationBuffer {
         dSeg.segmentId = cSeg.segmentId;
         dSeg.parentSegmentId = cSeg.parentSegmentId;
         dSeg.isRoot = cSeg.isRoot;
-        lerpTuple3Into(prp, crp, alpha, drp);
+        drp[0] = prp[0] + (crp[0] - prp[0]) * alpha;
+        drp[1] = prp[1] + (crp[1] - prp[1]) * alpha;
+        drp[2] = prp[2] + (crp[2] - prp[2]) * alpha;
         drp[1] += groundDelta;
-        slerpQuatTupleInto(pSeg.quaternion, cSeg.quaternion, alpha, dSeg.quaternion);
-        dSeg.renderLength = lerpNum(pSeg.renderLength, cSeg.renderLength, alpha);
-        dSeg.renderRadius = lerpNum(pSeg.renderRadius, cSeg.renderRadius, alpha);
+        slerpQuatTupleIntoT(pSeg.quaternion, cSeg.quaternion, dSeg.quaternion);
+        const psl = pSeg.renderLength;
+        dSeg.renderLength = psl + (cSeg.renderLength - psl) * alpha;
+        const psr = pSeg.renderRadius;
+        dSeg.renderRadius = psr + (cSeg.renderRadius - psr) * alpha;
         copy3(cSeg.jointAnchor, dSeg.jointAnchor);
 
         if (!cSeg.isRoot) {
           dSeg.hasJoint = true;
           writeRearJointPositionInto(dSeg);
           const cjr = cSeg.jointRenderRadius;
-          dSeg.jointRenderRadius = lerpNum(pSeg.jointRenderPosition ? pSeg.jointRenderRadius : cjr, cjr, alpha);
+          const pjr = pSeg.jointRenderPosition ? pSeg.jointRenderRadius : cjr;
+          dSeg.jointRenderRadius = pjr + (cjr - pjr) * alpha;
         } else {
           dSeg.hasJoint = false;
           dSeg.jointRenderRadius = 0;
