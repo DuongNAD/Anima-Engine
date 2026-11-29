@@ -76,8 +76,11 @@ const CHUNK_BUDGET_KIB = {
   // 3-tier LOD `creatureSkinMesh.ts` + `creatureLod.ts`; combined V1 + B1 measured at 154.8 KiB),
   // and 155 -> 175 KiB (2026-11-19, reason: 'prototype' — W3-lite CC0 PBR terrain splatting &
   // instanced flora wind `terrainPbrMaterial.ts`, `floraWindMaterial.ts`, `worldAssets.ts`;
-  // lazy-loaded only on 3D routes).
-  WorldShowcase: 175,
+  // lazy-loaded only on 3D routes), and 175 -> 177 KiB (2026-11-29, FE-MEM-2: the per-segment pose
+  // loop in `agentPose.ts` writes three's quaternion / matrix / rotation formulas inline so that no
+  // double crosses a call boundary there; on Node 22 / V8 12.4 those calls were left un-inlined
+  // and each boxed a HeapNumber, ~1.4 MB per tick at 1,000 agents. Measured 179,194 -> 180,202 B).
+  WorldShowcase: 177,
   Map2Showcase: 130,
   map2: 120,
   // The interactive research dashboard suite (Features 14-19 & DataExportDialog).
