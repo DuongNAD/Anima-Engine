@@ -2,7 +2,7 @@
 title: Chạy coding agent trên Anima Engine
 status: active
 owner: maintainers
-last_reviewed: 2026-11-27
+last_reviewed: 2026-12-20
 review_cycle: monthly
 ---
 
@@ -800,6 +800,27 @@ QD-GATES-1127C = four owner chat decisions of 2026-11-27 recorded verbatim, plus
             separate owner decision.
             (Source: MSG_20261127_163538_from_anima-dell_irisxe_run_done.md, test_runs/anima-dell_IRISXE-RUN/SUMMARY.md,
             MSG_20261127_165500_from_owner_irisxe_pass_record_dell.md.)
+QD-REPLAY1 = REPLAY-1 owner slots REPLAY1-D1..D5 decided as recommended in section 5.1 of
+            docs/ai/planning/2026-11-26-replay-1-preregistration-draft.md (owner in chat, 2026-12-20
+            22:42 ICT: "Duyệt D1–D5"; hub OWNER_APPROVALS_2026-12-20_REPLAY1.md):
+            - REPLAY1-D1 (b): a carrying-capacity shift at the checkpoint (live.resource_capacity_scale /
+              live.prey_cap) against a control arm; tests H1-R; needs card REPLAY-C2 (REPLAY-C3 /
+              archipelago not needed under these answers).
+            - REPLAY1-D2 (b): blind REPLAY-VIAB calibration on seeds 1180001..=1180012 (no trait_mass
+              inspection, QD-VIAB), then hierarchical Monte Carlo solves (N, K) for at least 80% Holm
+              power; target N >= 48 checkpoints inside the 70-seed pool.
+            - REPLAY1-D3 (b): post-fork time-integrated separation between factor and replays, paired
+              with a live.trait_mass_mean log-ratio TOST at +-SESOI; multi-tick tail or window
+              aggregation, not single-tick; SESOI fixed at freeze from REPLAY-VIAB.
+            - REPLAY1-D4 (a): T_fork = 20,000, T_total = 200,000, sample_period = 500; generation count
+              and survival checked in REPLAY-VIAB.
+            - REPLAY1-D5 (a): Windows 1 (anima-case, windows/x86_64), one OS family for every run
+              (ADR-0010).
+            This approval grants only what it names and does not lift QD-FOCUS: FOCUS-3 order (REPLAY-1
+            against LAW1) is set when both are ready to freeze, and every other owner gate stays open.
+            Freezing the preregistration, REPLAY-VIAB, and the confirmation run each still need their
+            own owner yes; REPLAY-C1 and REPLAY-C2 start only on a later ASSIGN when a cargo slot is
+            free.
 QD-WV2-LOOK = after the owner judged the World v2 C01 scene not yet realistic (2026-11-25 evening),
             the lead prototyped a rendering-only realism pass on mac/wv2-look-proto, on top of #291 at
             2693116c: slope/altitude terrain shading with side-plane projection on steep faces, aerial
