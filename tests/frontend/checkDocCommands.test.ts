@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { delimiter, join, resolve } from 'node:path';
 // @ts-expect-error -- check_doc_commands.mjs has no .d.mts declaration
 import { collectDocTestBlocks, collectMarkdownFiles, detectCargoZeroTests, extractDocCommands, parseArgs, runDocCommands, runStaticChecks } from '../../scripts/check_doc_commands.mjs';
 
@@ -41,7 +41,7 @@ function makeTempDir(prefix = 'anima-doc8-test-'): { dir: string; cleanup: () =>
   const dir = mkdtempSync(join(tmpdir(), prefix));
   return {
     dir,
-    cleanup: () => rmSync(dir, { recursive: true, force: true }),
+    cleanup: () => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }),
   };
 }
 
@@ -278,7 +278,7 @@ describe('check_doc_commands — extraction, ordering, 0-block & 0-test failure,
 
       const passRes = runDocCommands(
         [{ file: 'docs/how-to/PASS.md', markerLine: 4, fenceLine: 5, lang: 'bash', script: 'cargo test --test sample' }],
-        { cwd: tmp.dir, env: { PATH: `${passBin}:${process.env.PATH ?? ''}` } },
+        { cwd: tmp.dir, env: { PATH: `${passBin}${delimiter}${process.env.PATH ?? ''}` } },
       ) as RunResult;
       expect(passRes.ok).toBe(true);
       expect(passRes.executed).toEqual([{ file: 'docs/how-to/PASS.md', fenceLine: 5, status: 0 }]);
@@ -300,7 +300,7 @@ describe('check_doc_commands — extraction, ordering, 0-block & 0-test failure,
 
       const res = runDocCommands(
         [{ file: 'docs/how-to/STALE.md', markerLine: 4, fenceLine: 5, lang: 'bash', script: 'cargo test --test missing' }],
-        { cwd: tmp.dir, env: { PATH: `${zeroBin}:${process.env.PATH ?? ''}` } },
+        { cwd: tmp.dir, env: { PATH: `${zeroBin}${delimiter}${process.env.PATH ?? ''}` } },
       ) as RunResult;
       expect(res.ok).toBe(false);
       expect(res.message).toContain('docs/how-to/STALE.md:5');

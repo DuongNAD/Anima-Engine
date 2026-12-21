@@ -162,11 +162,25 @@ export function runStaticChecks(blocks, repoRoot) {
   return errors;
 }
 
+function resolveBashExecutable() {
+  if (process.env.ANIMA_BASH && existsSync(process.env.ANIMA_BASH)) return process.env.ANIMA_BASH;
+  if (process.platform === 'win32') {
+    for (const candidate of [
+      'C:\\Program Files\\Git\\bin\\bash.exe',
+      'C:\\Program Files\\Git\\usr\\bin\\bash.exe',
+    ]) {
+      if (existsSync(candidate)) return candidate;
+    }
+  }
+  return 'bash';
+}
+
 export function runDocCommands(blocks, { cwd = process.cwd(), env = {} } = {}) {
   const executed = [];
   if (blocks.length === 0) return { ok: false, message: 'check_doc_commands: 0 <!-- doc-test --> blocks found; failing closed', executed };
+  const bashBin = resolveBashExecutable();
   for (const b of blocks) {
-    const res = spawnSync('bash', ['-eo', 'pipefail', '-c', `exec 2>&1\n${b.script}`], {
+    const res = spawnSync(bashBin, ['-eo', 'pipefail', '-c', `exec 2>&1\n${b.script}`], {
       cwd,
       env: { ...process.env, ...env },
       encoding: 'utf8',
