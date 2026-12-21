@@ -44,7 +44,9 @@ Tạm dừng mọi agent đang build trên Windows trước khi chạy app deskt
 
 Workflow `.github/workflows/release-build.yml` (`Release Build`) tạo các gói chưa ký (`version: 0.1.0` cho tới lúc nâng số phiên bản phát hành theo `QD-REL09 G1`) cho **cả** Windows (`anima-engine-windows-installers`: `Anima-Engine_0.1.0_x64-setup.exe` và `.msi`) lẫn macOS (`anima-engine-macos-bundles`: `.dmg` và `.app`) với thời hạn lưu `14` ngày (xem [`INSTALL.md`](INSTALL.md)).
 
-- **Kích thước Windows đã đo ở trunk `283bd659` (`B0` bản đồ v1):** bộ cài NSIS `~28,8 MB` (`28.771.406` B); tệp `anima-engine.exe` sau cài `~76,3 MB` (`76.269.568` B).
+- **Kích thước Windows đã đo ở bản trunk v1 `B0` (`88b595a3`):** bộ cài NSIS `~28,8 MB` (`28.771.406` B); tệp `anima-engine.exe` sau cài `~76,3 MB` (`76.269.568` B).
+
+Vì `release-build.yml` chỉ chạy theo `workflow_dispatch` (hoặc trên pull request có sửa tệp workflow) và artifact hết hạn sau `14` ngày kể từ lượt chạy, hãy khởi tạo lượt chạy mới nếu chưa có artifact còn hạn: mở thẻ **Actions** của kho mã nguồn, chọn **Release Build**, bấm **Run workflow** trên nhánh `feat/ecological-selection`, đợi chạy xong rồi tải `anima-engine-windows-installers` từ lượt chạy đó.
 
 Ghi lại ID lượt chạy workflow, commit SHA và mã SHA-256 của bộ cài (`Get-FileHash <bộ-cài> -Algorithm SHA256`) trước khi cài đặt.
 
@@ -66,7 +68,7 @@ npm run tauri:build
 - File chạy: `.\src-tauri\target\release\anima-engine.exe` (hoặc `$env:LOCALAPPDATA\Anima-Engine\Anima-Engine.exe` sau khi chạy bộ cài NSIS, hoặc thư mục cài bạn đã chọn).
 - Bộ cài: trong `.\src-tauri\target\release\bundle\` (thư mục `nsis\` và `msi\`).
 - Ngân sách bundle trên trunk `283bd659` (`scripts/check_bundle_budget.mjs`): `WorldShowcase: 175 KiB`, `TOTAL_BUDGET_KIB: 2022 KiB`.
-- Lưu ý kiểm tra audit trên trunk `283bd659`: `npm run check:audit` hiện báo `5` cảnh báo ở dev-dependency (`cross-spawn 7.0.6`, `vite 8.3.5`; `0` cảnh báo trong dependency runtime xuất xưởng).
+- Tính đến `2026-12-21`, cổng `npm audit` (`npm run check:audit`) đang đỏ vì `5` cảnh báo ở các gói chỉ dùng khi phát triển; không gói nào nằm trong bộ cài xuất xưởng.
 
 ### Kiểm tra máy trước khi chạy và lệnh mở từ PowerShell
 
@@ -172,7 +174,7 @@ Có thể cài trên **Windows** (`x64`) và **macOS** chưa ký (`arm64`, do `.
 
 Khi **Bước 1 và Bước 2 đã đạt**, chia sẻ artifact từ workflow **GitHub Actions `Release Build`** đã kiểm tra (hoặc bộ cài `v0.9.0-rc.1` / `v0.9.0` theo [`INSTALL.md`](INSTALL.md) và [`RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md) — không phát hành ra ngoài các bản build nội bộ `QD-TRIAL-V3` ghép tile cục bộ trước khi merge), kèm commit SHA, mã SHA-256 của bộ cài và bốn dòng hướng dẫn ngắn:
 
-1. Cắm nguồn AC (chế độ `Balanced` trên Windows), đóng ứng dụng nặng (`>= 5 GB` RAM trống), rồi chạy bộ cài (`~28,8 MB` NSIS trên trunk `283bd659`). Bỏ qua SmartScreen (`More info` → `Run anyway`) hoặc Gatekeeper trên macOS (`Control-click` → `Open`).
+1. Cắm nguồn AC (chế độ `Balanced` trên Windows), đóng ứng dụng nặng (`>= 5 GB` RAM trống), rồi chạy bộ cài (`~28,8 MB` NSIS đo trên bản trunk v1 `B0`, `88b595a3`). Bỏ qua SmartScreen (`More info` → `Run anyway`) hoặc Gatekeeper trên macOS (`Control-click` → `Open`).
 2. Mở **Anima-Engine**, đợi nút **`"Bắt đầu mô phỏng"`** sáng lên, bấm nó, rồi bấm **`"🏞️ Landscape Showcase"`**.
 3. Trên GPU tích hợp (hoặc nếu thấy chậm), chọn mức đồ họa **`"Thấp"`** (`Low`) thay vì để **`"Tự động"`**.
 4. Nếu có lỗi hoặc giật chậm, bấm **`F3`** → **`Record 60s`** (nếu còn thao tác được), chụp màn hình, kiểm tra Task Manager sau khi đóng app và gửi lại toàn bộ.

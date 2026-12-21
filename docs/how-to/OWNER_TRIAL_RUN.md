@@ -42,7 +42,9 @@ Pause any active Windows build agent before running the desktop app. Never run t
 
 `.github/workflows/release-build.yml` (`Release Build`) produces unsigned bundles (`version: 0.1.0` until release bump per `QD-REL09 G1`) for **both** Windows (`anima-engine-windows-installers`: `Anima-Engine_0.1.0_x64-setup.exe` and `.msi`) and macOS (`anima-engine-macos-bundles`: `.dmg` and `.app`) with a `14`-day artifact retention window (see [`INSTALL.md`](INSTALL.md)).
 
-- **Trunk `283bd659` (`B0` v1 viewer) measured Windows sizes:** NSIS setup `~28.8 MB` (`28,771,406` B); installed `anima-engine.exe` `~76.3 MB` (`76,269,568` B).
+- **Trunk v1 build `B0` (`88b595a3`) measured Windows sizes:** NSIS setup `~28.8 MB` (`28,771,406` B); installed `anima-engine.exe` `~76.3 MB` (`76,269,568` B).
+
+Because `release-build.yml` runs only on `workflow_dispatch` (or on a pull request that edits the workflow file) and artifacts expire `14` days after the run, start a fresh run if no recent artifact is available: open the repository's **Actions** tab, pick **Release Build**, click **Run workflow** on `feat/ecological-selection`, wait for it to finish, and download `anima-engine-windows-installers` from that run.
 
 Record the workflow run ID, commit SHA, and installer SHA-256 (`Get-FileHash <installer> -Algorithm SHA256`) before installing.
 
@@ -64,7 +66,7 @@ npm run tauri:build
 - Executable: `.\src-tauri\target\release\anima-engine.exe` (or `$env:LOCALAPPDATA\Anima-Engine\Anima-Engine.exe` after running the NSIS installer, or your chosen install folder).
 - Installers: under `.\src-tauri\target\release\bundle\` (`nsis\` and `msi\`).
 - Bundle budgets on trunk `283bd659` (`scripts/check_bundle_budget.mjs`): `WorldShowcase: 175 KiB`, `TOTAL_BUDGET_KIB: 2022 KiB`.
-- Pre-flight audit note on trunk `283bd659`: `npm run check:audit` currently reports `5` dev-dependency advisories (`cross-spawn 7.0.6`, `vite 8.3.5`; `0` in shipped runtime dependencies).
+- As of `2026-12-21`, the `npm audit` gate (`npm run check:audit`) is red on `5` advisories in development-only packages; none ships in the installer.
 
 ### Host Pre-Flight and PowerShell Launch
 
@@ -170,7 +172,7 @@ Installation is possible on **Windows** (`x64`) and unsigned **macOS** (`arm64`,
 
 Once **Stages 1 and 2 pass**, distribute the verified **GitHub Actions `Release Build`** workflow artifact (or `v0.9.0-rc.1` / `v0.9.0` release installer per [`INSTALL.md`](INSTALL.md) and [`RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md) — never publish pre-merge internal `QD-TRIAL-V3` local tile builds externally), along with its commit SHA, installer SHA-256, and four short instructions:
 
-1. Plug in AC power (`Balanced` mode on Windows), close heavy apps (`>= 5 GB` free RAM), and run the installer (`~28.8 MB` NSIS on trunk `283bd659`). Bypass SmartScreen (`More info` → `Run anyway`) or macOS Gatekeeper (`Control-click` → `Open`).
+1. Plug in AC power (`Balanced` mode on Windows), close heavy apps (`>= 5 GB` free RAM), and run the installer (`~28.8 MB` NSIS measured on trunk v1 build `B0`, `88b595a3`). Bypass SmartScreen (`More info` → `Run anyway`) or macOS Gatekeeper (`Control-click` → `Open`).
 2. Open **Anima-Engine**, wait for **`"Bắt đầu mô phỏng"`** to enable, click it, then click **`"🏞️ Landscape Showcase"`**.
 3. On integrated GPUs (or if sluggish), click graphics preset **`"Thấp"`** (`Low`) instead of leaving it on **`"Tự động"`**.
 4. If an error or slowdown occurs, press **`F3`** → **`Record 60s`** (if responsive), take a screenshot, check Task Manager after closing, and send everything back.
