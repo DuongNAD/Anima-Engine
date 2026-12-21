@@ -73,7 +73,7 @@
     },
     {
       "name": "rolldown",
-      "version": "1.2.16",
+      "version": "1.2.19",
       "origin": "injected"
     },
     {
@@ -98,7 +98,7 @@
     },
     {
       "name": "vite",
-      "version": "8.3.5",
+      "version": "8.3.8",
       "origin": "injected"
     },
     {

@@ -17006,9 +17006,9 @@
       ]
     },
     {
-      "purl": "pkg:npm/rolldown@1.2.16",
+      "purl": "pkg:npm/rolldown@1.2.19",
       "name": "rolldown",
-      "version": "1.2.16",
+      "version": "1.2.19",
       "ecosystem": "npm",
       "origin": "toolchain-injected",
       "distributed": true,
@@ -17134,9 +17134,9 @@
       "texts": []
     },
     {
-      "purl": "pkg:npm/vite@8.3.5",
+      "purl": "pkg:npm/vite@8.3.8",
       "name": "vite",
-      "version": "8.3.5",
+      "version": "8.3.8",
       "ecosystem": "npm",
       "origin": "toolchain-injected",
       "distributed": true,

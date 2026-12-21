@@ -4853,8 +4853,8 @@ pkg:npm/react@18.3.1
     repository : https://github.com/facebook/react.git
     text       : T0091  node_modules/react/LICENSE
 
-pkg:npm/rolldown@1.2.16
-    name       : rolldown 1.2.16
+pkg:npm/rolldown@1.2.19
+    name       : rolldown 1.2.19
     ecosystem  : npm (toolchain-injected)
     SPDX       : MIT
     repository : git+https://github.com/rolldown/rolldown.git
@@ -4894,8 +4894,8 @@ pkg:npm/tiny-lru@11.4.7   [NOT DISTRIBUTED - installed only]
     SPDX       : BSD-3-Clause
     repository : git://github.com/avoidwork/tiny-lru.git
 
-pkg:npm/vite@8.3.5
-    name       : vite 8.3.5
+pkg:npm/vite@8.3.8
+    name       : vite 8.3.8
     ecosystem  : npm (toolchain-injected)
     SPDX       : MIT
     repository : git+https://github.com/vitejs/vite.git
@@ -7843,7 +7843,7 @@ according to those terms.
 ------------------------------------------------------------------------------------------------
 T0043   sha256:23ecfff35a5a2e80d92142f75228912c3b1abc4b5a8337a821ff4397e2f9f734
 applies to 1 component file(s):
-  pkg:npm/rolldown@1.2.16  (LICENSE)
+  pkg:npm/rolldown@1.2.19  (LICENSE)
 ------------------------------------------------------------------------------------------------
 
 MIT License
@@ -16834,7 +16834,7 @@ express Statement of Purpose.
 ------------------------------------------------------------------------------------------------
 T0183   sha256:a22152baa1aef74402443008e767e7c689a524c0909d19b0431d97f5ab066a13
 applies to 1 component file(s):
-  pkg:npm/vite@8.3.5  (LICENSE.md)
+  pkg:npm/vite@8.3.8  (LICENSE.md)
 ------------------------------------------------------------------------------------------------
 
 # Vite core license

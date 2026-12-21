@@ -17062,9 +17062,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/rolldown@1.2.16",
+      "bom-ref": "pkg:npm/rolldown@1.2.19",
       "name": "rolldown",
-      "version": "1.2.16",
+      "version": "1.2.19",
       "description": "Fast JavaScript/TypeScript bundler in Rust with Rollup-compatible API.",
       "scope": "required",
       "licenses": [
@@ -17074,7 +17074,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/rolldown@1.2.16",
+      "purl": "pkg:npm/rolldown@1.2.19",
       "externalReferences": [
         {
           "type": "vcs",
@@ -17254,9 +17254,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/vite@8.3.5",
+      "bom-ref": "pkg:npm/vite@8.3.8",
       "name": "vite",
-      "version": "8.3.5",
+      "version": "8.3.8",
       "description": "Native-ESM powered web dev build tool",
       "scope": "required",
       "licenses": [
@@ -17266,7 +17266,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/vite@8.3.5",
+      "purl": "pkg:npm/vite@8.3.8",
       "externalReferences": [
         {
           "type": "vcs",
@@ -17352,9 +17352,9 @@
         "pkg:npm/pixi.js@8.19.0",
         "pkg:npm/react-dom@18.3.1",
         "pkg:npm/react@18.3.1",
-        "pkg:npm/rolldown@1.2.16",
+        "pkg:npm/rolldown@1.2.19",
         "pkg:npm/three@0.184.0",
-        "pkg:npm/vite@8.3.5"
+        "pkg:npm/vite@8.3.8"
       ]
     },
     {
@@ -21677,7 +21677,7 @@
       ]
     },
     {
-      "ref": "pkg:npm/rolldown@1.2.16",
+      "ref": "pkg:npm/rolldown@1.2.19",
       "dependsOn": []
     },
     {
@@ -21705,7 +21705,7 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/vite@8.3.5",
+      "ref": "pkg:npm/vite@8.3.8",
       "dependsOn": []
     },
     {
@@ -21713,5 +21713,5 @@
       "dependsOn": []
     }
   ],
-  "serialNumber": "urn:uuid:61ffd41f-01b1-5e1f-b74e-c3296691e11d"
+  "serialNumber": "urn:uuid:887e35cb-9442-54f0-b896-1564f492df85"
 }
