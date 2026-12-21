@@ -2,7 +2,7 @@
 title: Đồng tiến hoá não–thân, evo-devo và vận động tiếp đất — đánh giá đề xuất ngoài
 status: proposed
 owner: simulation-architecture
-last_reviewed: 2026-11-25
+last_reviewed: 2026-12-21
 review_cycle: quarterly
 ---
 
@@ -72,6 +72,9 @@ review_cycle: quarterly
   (QĐ-BRAINBODY, D1–D5 = A, 2026-11-24): giữ nguyên hình dạng não `15→64→64→8`, thêm điều biến dùng chung
   hai kênh và một gen di truyền theo cạnh `JointCpgGene`, sau khoá opt-in `live.brain_body_interface`.
   Khi tắt khoá, trunk giữ nguyên lỗi này từng bit để không đổi quỹ đạo của E3/E3b/SEL2-P2.
+  *(Cập nhật 2026-12-21, `Đã kiểm` ở trunk `283bd659`: đó vẫn là thiết kế. `src-tauri/src` chưa có
+  khoá `live.brain_body_interface` hay kiểu `JointCpgGene`, nên trên mọi đường chạy hôm nay não chỉ
+  điều biến một khớp con như mô tả ở trên.)*
 
 ### 1.2 Điều báo cáo gốc nói đúng (`Nguồn ngoài` + `Suy luận`)
 

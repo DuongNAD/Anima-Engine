@@ -2,7 +2,7 @@
 title: Nghiên cứu tỉ lệ bản đồ, kích thước sinh vật và kiến trúc tạo thế giới
 status: proposed
 owner: architecture
-last_reviewed: 2026-11-25
+last_reviewed: 2026-12-21
 review_cycle: quarterly
 ---
 
@@ -60,6 +60,26 @@ review_cycle: quarterly
 >   không đổi, WV2-7 khởi động desktop trên C01. Thẻ **WV2-PHYS3** làm tiếp sáu cổng `S2_1` còn trượt,
 >   trong đó có G-SHAPE.4 (R² của định luật Hack) và C3 (tỉ lệ diện tích hồ); thay C01 bằng ứng viên
 >   khác là một quyết định riêng. `Suy luận`: §2.2 (định luật Hack) giờ là đầu vào cho WV2-PHYS3.
+>   *(Mục này đã cũ: C01 đã được thay, xem mục kế tiếp.)*
+> - **Cập nhật 2026-12-21 — C01 đã được thay bằng thế giới 81,92 km (MAP-D8).** Theo thứ tự thời gian,
+>   ở trunk `283bd659`:
+>   - **WV2-PHYS3 đã merge** (PR #274, 2026-11-25; mục `MAP-D6` và `MAP-D6a`). Ứng viên `S2_6` qua
+>     10/15 cổng, không lùi cổng nào so với `S2_1`. Nhưng nó cần hai khoá đặt rõ (`fluvial_k_mult` và
+>     `coast_frac_amp`), nên các giá trị mặc định trong `config.rs` giữ nguyên.
+>   - **Thế giới to hơn** (mục `QD-WV2-BIG`). Chủ dự án chọn làm bản đồ to hơn thật, nhiều môi trường
+>     hơn, thay vì giữ 40,96 km. Vì thế MAP-D7, tức việc thay C01 bằng một ứng viên 40,96 km, bị hoãn.
+>   - **WV2-BIG-3 đã merge** (PR #332, 2026-11-27; mục `MAP-D8`). Thẻ này thay C01 một lần bằng
+>     `BIG_4096_v2`: 81,92 km, lưới 4096² ở 20 m/ô. Thế giới được chấp nhận ở 9/15 cổng theo profile
+>     kiểm `81.92km`, với cổng và ngưỡng giữ nguyên. `artifacts/world-v2/gates.json` ghi
+>     `"status": "accepted"` và `"decision": "MAP-D8"`. `sim_world_identity` đổi thành `1d313005…`,
+>     nên bản lưu làm trên C01 bị từ chối, như WV2-7 đã định.
+>   - **Mô phỏng desktop vẫn 256²** với `MapBounds` 200 × 200 (WB-D7 (a)), tức 320 m mỗi ô sim, và tỉ
+>     lệ sinh vật LD-1 không đổi.
+>
+>   `Suy luận` (số học, chưa đo trong app): với 81,92 km, 1 sim-unit ứng với 409,6 m thay vì 204,8 m
+>   như bảng ở §1 và §4, và diện tích là 6.710,9 km² thay vì 1.677,7 km² (§4). Khoảng cách giữa kích thước sinh vật
+>   và kích thước bản đồ mà kết luận 1–2 nêu vì thế gấp đôi theo chiều dài. Kết luận 5 (không đổi
+>   `MapBounds = 200` trong lúc các thí nghiệm Chặng 4 còn dùng nó) vẫn khớp quyết định WB-D7 (a).
 
 ---
 

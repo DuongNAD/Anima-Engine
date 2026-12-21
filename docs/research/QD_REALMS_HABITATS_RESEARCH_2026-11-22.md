@@ -2,7 +2,7 @@
 title: Ba môi trường sống QD-REALMS (nước, trời, hang) — đánh giá đề xuất ngoài
 status: proposed
 owner: simulation-architecture
-last_reviewed: 2026-11-25
+last_reviewed: 2026-12-21
 review_cycle: quarterly
 ---
 
@@ -17,11 +17,25 @@ review_cycle: quarterly
 > hay quyết định. Số đo của repo chỉ nằm ở
 > [`STATE_OF_THE_PROJECT.md` §1](../planning/STATE_OF_THE_PROJECT.md#1-bảng-bằng-chứng-có-thẩm-quyền).
 > Quyết định QD-REALMS ([`AGENT_WORKFLOW.md`](../how-to/AGENT_WORKFLOW.md), mục `QD-REALMS`) đã định thứ
-> tự: **mỗi lần một môi trường, mỗi môi trường một ADR riêng** (cập nhật 2026-11-25, theo chỉ mục ngày 2026-11-25: ADR-0011 để dành cho renderer sau NR-SPIKE, ADR-0017 được ADR-0013 nhắc trước cho giao tiếp tiến hoá, các số 0012–0016, 0018 và 0019 đã dùng, nên số
-> trống tiếp theo là ADR-0020; kiểm lại chỉ mục khi viết), chỉ sau kết quả SEL2-P; trước đó cá, chim,
-> thú hoang và hang vẫn là trang trí. Không thẻ nào từ báo cáo gốc được mở trước khi Chặng 4 (VIAB-1 →
-> E3b / SEL2-P2) đóng. *(Cập nhật 2026-11-25: Chặng 4 đã qua cổng nhờ E3b, #252; điều kiện riêng của
-> QD-REALMS là kết quả SEL2-P, nay là SEL2-P2, và kết quả đó chưa có.)*
+> tự: **mỗi lần một môi trường, mỗi môi trường một ADR riêng** (cập nhật 2026-12-21, theo chỉ mục
+> ADR ở trunk `283bd659`: số ADR-0011 để dành cho renderer sau NR-SPIKE, còn ADR-0012 tới ADR-0019 đều
+> đã có file, kể cả ADR-0017 về giao tiếp tiến hoá, `proposed` từ 2026-11-24; nên số trống tiếp theo là
+> ADR-0020; kiểm lại chỉ mục khi viết), chỉ sau kết quả SEL2-P; trước đó cá, chim, thú hoang và hang
+> vẫn là trang trí. Không thẻ nào từ báo cáo gốc được mở trước khi Chặng 4 (VIAB-1 → E3b / SEL2-P2)
+> đóng. *(Cập nhật 2026-11-25: Chặng 4 đã qua cổng nhờ E3b, #252.)*
+>
+> **Cập nhật 2026-12-21 — cả hai điều kiện đã thoả, nhưng phạm vi đang đóng băng.** SEL2-P2 đóng băng
+> ở #290 (2026-11-25) và chạy đúng một lần ở #330 (2026-11-27):
+> [`RESULT.md`](../../artifacts/experiments/sel2-p2/RESULT.md) có 48/48 cặp đầy đủ, không lượt nào
+> tuyệt chủng, và cả ba tương phản H1, H2, H3 đều `equivalent_to_zero`. Như vậy điều kiện riêng của
+> QD-REALMS (có kết quả SEL2-P) đã thoả. Tuy vậy, từ 2026-11-26 quyết định QD-FOCUS (#314, mục
+> `QD-FOCUS` trong [`AGENT_WORKFLOW.md`](../how-to/AGENT_WORKFLOW.md)) đóng băng phạm vi tới tag
+> v0.9.0. Theo FOCUS-1, trong thời gian đó không có thiết kế hay ADR tính năng mô phỏng mới, và
+> AQUA-D, AERO-D cùng các thiết kế khác vẫn `proposed`. FOCUS-4 mở lại thế giới sống sau v0.9.0
+> theo thứ tự: thẻ registry luồng RNG, rồi thẻ luật thời gian, rồi từng tính năng một. Mỗi tính năng
+> cần các cổng D của thiết kế được quyết, một câu hỏi đã đăng ký trước mà nó phục vụ, và một khoá
+> opt-in giữ nguyên từng bit các baseline và SEL2-P2. QD-REALMS (nước, rồi trời, rồi hang) vẫn áp dụng
+> trong thứ tự đó.
 
 ## 0. Nhãn bằng chứng và kết luận ngắn
 
@@ -129,10 +143,14 @@ review_cycle: quarterly
 ## 5. Chỗ báo cáo gốc sai về repo hoặc va với quy tắc (`Đã kiểm`)
 
 1. **Đánh số ADR.** "ADR-01/02/03" trùng ADR-0001 (vòng đời phát triển), ADR-0002 (luật thế giới) và
-   ADR-0003 (não tiến hoá). Môi trường đầu tiên sẽ là ADR-0020 hoặc số sau đó (theo chỉ mục ngày 2026-11-25: ADR-0011 để dành cho renderer sau NR-SPIKE, ADR-0017 được ADR-0013 nhắc trước cho giao tiếp tiến hoá, các số 0012–0016, 0018 và 0019 đã dùng; kiểm lại chỉ mục ADR khi viết).
-2. **Kích thước thế giới.** Báo cáo gốc dùng 4.096 × 4.096 × 512 m ở 1 m/ô. World v2 là khối núi
-   40,96 km ở 10 m/px (lưới 4096²), cao độ từ −1.500 m tới +5.700 m; mô phỏng chạy trên `sim_256`
-   (256²). Mọi con số bộ nhớ của báo cáo gốc tính cho một thế giới khác.
+   ADR-0003 (não tiến hoá). Môi trường đầu tiên sẽ là ADR-0020 hoặc số sau đó (theo chỉ mục ADR ở
+   trunk `283bd659`: ADR-0011 để dành cho renderer sau NR-SPIKE, ADR-0012 tới ADR-0019 đều đã có file;
+   kiểm lại chỉ mục ADR khi viết).
+2. **Kích thước thế giới.** Báo cáo gốc dùng 4.096 × 4.096 × 512 m ở 1 m/ô. Lúc rà soát, World v2 là
+   khối núi 40,96 km ở 10 m/px (lưới 4096²), cao độ từ −1.500 m tới +5.700 m; mô phỏng chạy trên
+   `sim_256` (256²). *(Cập nhật 2026-12-21: từ MAP-D8 (#332, 2026-11-27) thế giới là `BIG_4096_v2`,
+   81,92 km ở 20 m/ô, vẫn lưới 4096²; mô phỏng desktop vẫn 256² với `MapBounds` 200 × 200, theo
+   WB-D7 (a).)* Mọi con số bộ nhớ của báo cáo gốc tính cho một thế giới khác.
 3. **Không có trọng lực, tiếp xúc nền hay `getHeight` trong Rust.** `integrate_physics_system` chỉ làm
    `velocity += force/mass·dt` rồi `pos += vel·dt` (`dynamics.rs`, khoảng dòng 207-213). `getHeight`
    chỉ có ở frontend (`src/components/Map2/utils/map2TerrainGen.ts`, dòng 310). Sức nổi, Boyle và bóng
@@ -173,6 +191,8 @@ Kiểm tra mẫu (web, 2026-11-22):
 ## 7. Việc nên làm tiếp (`Suy luận`, chờ chủ dự án)
 
 1. **Không** mở thẻ code nào từ báo cáo gốc trước khi Chặng 4 đóng và SEL2-P có kết quả.
+   *(Cập nhật 2026-12-21: cả hai đã xong, nhưng FOCUS-1 của QD-FOCUS đóng băng phạm vi tới v0.9.0, và
+   FOCUS-4 đặt thẻ registry RNG cùng thẻ luật thời gian trước mọi tính năng mới; xem đầu tài liệu.)*
 2. Khi mở môi trường nước: một ADR riêng (ADR-0020+), bắt đầu từ CPG sóng lan truyền (ADR-0006 Phương
    án B), rồi lực chất lưu opt-in, rồi cột nước giữ EU kín; bump `LIVE_MODEL_VERSION` theo ADR-0008.
 3. Ứng viên rẻ, độc lập với môi trường: chi phí bảo dưỡng giác quan trong `total_cost`, sau khoá opt-in
