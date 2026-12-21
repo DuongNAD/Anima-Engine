@@ -3411,13 +3411,13 @@ pkg:cargo/serde_derive_internals@0.29.1
     text       : T0109  cargo-registry:serde_derive_internals-0.29.1/LICENSE-APACHE
     text       : T0044  cargo-registry:serde_derive_internals-0.29.1/LICENSE-MIT
 
-pkg:cargo/serde_json@1.0.151
-    name       : serde_json 1.0.151
+pkg:cargo/serde_json@1.0.157
+    name       : serde_json 1.0.157
     ecosystem  : cargo (cargo-registry)
     SPDX       : MIT OR Apache-2.0
     repository : https://github.com/serde-rs/json
-    text       : T0109  cargo-registry:serde_json-1.0.151/LICENSE-APACHE
-    text       : T0044  cargo-registry:serde_json-1.0.151/LICENSE-MIT
+    text       : T0109  cargo-registry:serde_json-1.0.157/LICENSE-APACHE
+    text       : T0044  cargo-registry:serde_json-1.0.157/LICENSE-MIT
 
 pkg:cargo/serde_repr@0.1.21
     name       : serde_repr 0.1.21
@@ -7922,7 +7922,7 @@ applies to 67 component file(s):
   pkg:cargo/serde_core@1.0.229  (LICENSE-MIT)
   pkg:cargo/serde_derive@1.0.229  (LICENSE-MIT)
   pkg:cargo/serde_derive_internals@0.29.1  (LICENSE-MIT)
-  pkg:cargo/serde_json@1.0.151  (LICENSE-MIT)
+  pkg:cargo/serde_json@1.0.157  (LICENSE-MIT)
   pkg:cargo/serde_repr@0.1.21  (LICENSE-MIT)
   pkg:cargo/servo_arc@0.4.3  (LICENSE-MIT)
   pkg:cargo/syn@1.0.109  (LICENSE-MIT)
@@ -12028,7 +12028,7 @@ applies to 45 component file(s):
   pkg:cargo/serde_core@1.0.229  (LICENSE-APACHE)
   pkg:cargo/serde_derive@1.0.229  (LICENSE-APACHE)
   pkg:cargo/serde_derive_internals@0.29.1  (LICENSE-APACHE)
-  pkg:cargo/serde_json@1.0.151  (LICENSE-APACHE)
+  pkg:cargo/serde_json@1.0.157  (LICENSE-APACHE)
   pkg:cargo/serde_repr@0.1.21  (LICENSE-APACHE)
   pkg:cargo/syn@2.0.119  (LICENSE-APACHE)
   pkg:cargo/syn@3.0.10  (LICENSE-APACHE)

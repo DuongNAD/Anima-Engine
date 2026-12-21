@@ -11447,9 +11447,9 @@
       ]
     },
     {
-      "purl": "pkg:cargo/serde_json@1.0.151",
+      "purl": "pkg:cargo/serde_json@1.0.157",
       "name": "serde_json",
-      "version": "1.0.151",
+      "version": "1.0.157",
       "ecosystem": "cargo",
       "origin": "cargo-registry",
       "distributed": true,
@@ -11462,7 +11462,7 @@
           "id": "T0109",
           "filename": "LICENSE-APACHE",
           "origin": "installed",
-          "provenance": "cargo-registry:serde_json-1.0.151/LICENSE-APACHE",
+          "provenance": "cargo-registry:serde_json-1.0.157/LICENSE-APACHE",
           "sourceSha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
           "sourceBytes": 9723,
           "textSha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
@@ -11471,7 +11471,7 @@
           "id": "T0044",
           "filename": "LICENSE-MIT",
           "origin": "installed",
-          "provenance": "cargo-registry:serde_json-1.0.151/LICENSE-MIT",
+          "provenance": "cargo-registry:serde_json-1.0.157/LICENSE-MIT",
           "sourceSha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
           "sourceBytes": 1023,
           "textSha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
