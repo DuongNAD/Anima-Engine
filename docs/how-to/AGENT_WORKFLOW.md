@@ -2,7 +2,7 @@
 title: Chạy coding agent trên Anima Engine
 status: active
 owner: maintainers
-last_reviewed: 2026-12-20
+last_reviewed: 2026-12-21
 review_cycle: monthly
 ---
 
@@ -821,6 +821,24 @@ QD-REPLAY1 = REPLAY-1 owner slots REPLAY1-D1..D5 decided as recommended in secti
             Freezing the preregistration, REPLAY-VIAB, and the confirmation run each still need their
             own owner yes; REPLAY-C1 and REPLAY-C2 start only on a later ASSIGN when a cargo slot is
             free.
+QD-REPLAYC = the REPLAY-C design decisions, answered as the lead recommended in hub
+            verdicts/REPLAY-C-DESIGN_DR1.md section 4 (owner in chat, 2026-12-21 shortly before 20:00 ICT:
+            "Chốt theo khuyến nghị"; hub OWNER_APPROVALS_2026-12-21_REPLAYC.md):
+            - 1: REPLAY-C1 is switched on by "replay_reseed" on ReplayForkSpec. LIVE_KEYS stays 31 and
+              ExperimentManifest::fingerprint() is unchanged.
+            - 2: not decided. The lead's recommendation was "the owner's call under FOCUS-3".
+            - 3: LIVE_MODEL_VERSION stays "live-bevy-world/2".
+            - 4: REPLAY-1 accepts the trunk's shared live SimRng for ecology and births.
+              DriftControlState and the AE3 population keep their own streams.
+            - 5: REPLAY-C2 defaults to ClampExcessToDetritus. The post-fork resource_capacity_scale is
+              limited to [1e-6, 1.0]. Widening above 1.0 is a later, additive change with its own decision.
+            - 6: CRN pairing by default (arm_salted: false).
+            - 7: AUTHORIZATION for REPLAY-C1 and REPLAY-C2 is issued only after R1-R4 are folded into the
+              revised design record and the lead has verified it.
+            - 8: the branch-tree seed no-op is fixed by its own card, BRANCH-TREE-SEED-FIX, after REPLAY-C1
+              merges. It stays out of REPLAY-C1.
+            This grants no code card. REPLAY-C1 and REPLAY-C2 start only on a later ASSIGN with their
+            own AUTHORIZATION lines, and QD-FOCUS still applies.
 QD-WV2-LOOK = after the owner judged the World v2 C01 scene not yet realistic (2026-11-25 evening),
             the lead prototyped a rendering-only realism pass on mac/wv2-look-proto, on top of #291 at
             2693116c: slope/altitude terrain shading with side-plane projection on steep faces, aerial
