@@ -1,26 +1,36 @@
 name: CI
 
-# Every gate is its own step so a run reports *which* gate failed rather than stopping at the first
-# one. `if: ${{ !cancelled() }}` keeps later steps running after an earlier failure, which matters
-# here because more than one gate is expected to be red while G0-G4 remediation is in progress.
+# Every gate is split into its own named job so GitHub's check list and failure mail show at a
+# glance which check failed. Inside each job, `if: ${{ !cancelled() }}` keeps later steps running
+# after an earlier failure, which matters here because more than one gate can be red at once.
+#
+# Summary jobs (`rust` -> "Rust (src-tauri)" and `frontend` -> "Frontend"):
+# Branch protection requires the check names `Rust (src-tauri)` and `Frontend`, and QD-FOCUS
+# FOCUS-5 preserves those names. Rather than running every Rust or frontend check sequentially
+# inside one monolithic job, the worker jobs run in parallel and the two summary jobs (`rust` and
+# `frontend`, both `if: ${{ always() }}` on `ubuntu-latest`) aggregate their `needs.*.result`
+# statuses. `Rust (src-tauri)` passes when `scope.outputs.docs_only == 'true'` and every Rust
+# worker job was skipped, or when every Rust worker job succeeded; `Frontend` passes when every
+# frontend worker job succeeded. Any `failure` or `cancelled` result fails the corresponding
+# summary job and prints every job's outcome, so branch protection needs no change.
 
 on:
   # `main` only, not `['**']`. A branch with an open PR was matching both triggers and running the
-  # whole workflow twice for one commit — including the Rust job, which builds wgpu, neo4j and the
-  # WebSocket stack on a Windows runner and takes the better part of an hour. The two runs also
-  # could not cancel each other: `concurrency.group` keys on `github.ref`, which is
-  # `refs/heads/<branch>` for the push and `refs/pull/<n>/merge` for the pull_request, so they are
-  # different groups by construction.
+  # whole workflow twice for one commit — including the Rust jobs, which build wgpu, neo4j and the
+  # WebSocket stack on Windows runners. The two runs also could not cancel each other:
+  # `concurrency.group` keys on `github.ref`, which is `refs/heads/<branch>` for the push and
+  # `refs/pull/<n>/merge` for the pull_request, so they are different groups by construction.
   #
   # The trade is real and worth stating: a branch with no PR open now gets no CI. Push it, open the
   # PR, and the same gates run — on the merge commit, which is the thing actually being merged.
   #
   # `feat/ecological-selection` is here too (2026-11-19) because it is the branch every pull request
-  # targets, so it is where the Rust cache has to be saved: a pull request can restore caches from its
-  # base branch and from the default branch, never from another pull request. With `main` alone the
-  # cache was saved only when `main` was fast-forwarded (last on 2026-11-18), and every pull request of
-  # 2026-11-19 logged "No cache found" and rebuilt the whole graph, tools included (~95 minutes). The
-  # trunk never has a pull request of its own, so this does not bring back the double runs above.
+  # targets, so it is where the Rust caches have to be saved: a pull request can restore caches
+  # from its base branch and from the default branch, never from another pull request. With `main`
+  # alone the cache was saved only when `main` was fast-forwarded (last on 2026-11-18), and every
+  # pull request of 2026-11-19 logged "No cache found" and rebuilt the whole graph, tools included
+  # (~95 minutes). The trunk never has a pull request of its own, so this does not bring back the
+  # double runs above.
   push:
     branches: [main, feat/ecological-selection]
   pull_request:
@@ -32,21 +42,21 @@ permissions:
 concurrency:
   group: ci-${{ github.ref }}
   # Cancel superseded pull-request runs, but let a trunk run finish: it is the one that saves the
-  # cache, and a merge burst would otherwise cancel every run before the save. A newer trunk push
+  # caches, and a merge burst would otherwise cancel every run before the save. A newer trunk push
   # waits as the single pending run of the group instead.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Docs-only fast path (QD-FOCUS FOCUS-5, owner 2026-11-26). The Rust job costs one to two hours. When
-  # a pull request only changes documentation that no Rust step reads, `scope` says so and `rust` is
-  # skipped. GitHub reports a job skipped by `if:` as a success, so the required check
-  # `Rust (src-tauri)` keeps its name and branch protection does not change. `Frontend`, which holds
-  # every docs gate, always runs. The definition of "docs-only", the measurement behind it and the
-  # self-test with negative controls are in scripts/ci_docs_only.mjs.
+  # Docs-only fast path (QD-FOCUS FOCUS-5, owner 2026-11-26). The Rust jobs cost up to ~1 hour on
+  # Windows runners. When a pull request only changes documentation that no Rust step reads, `scope`
+  # says so and every Rust worker job is skipped; the `rust` summary job then passes as required
+  # check `Rust (src-tauri)`, so branch protection does not change. All frontend jobs (which hold
+  # every docs gate) and the `Frontend` summary job always run. The definition of "docs-only", the
+  # measurement behind it and the self-test with negative controls are in scripts/ci_docs_only.mjs.
   #
   # Fail-safe by construction:
-  # - If `scope` fails or is cancelled, `docs_only` is empty, `!= 'true'` holds, and the Rust job
-  #   runs in full. `!cancelled()` is what lets `rust` start after a failed `scope`.
+  # - If `scope` fails or is cancelled, `docs_only` is empty, `!= 'true'` holds, and the Rust jobs
+  #   run in full. `!cancelled()` is what lets them start after a failed `scope`.
   # - Pushes to the trunk and workflow_dispatch always run in full.
   scope:
     name: Change scope
@@ -67,17 +77,24 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: node scripts/ci_docs_only.mjs --event "$EVENT_NAME" --base "$BASE_SHA" --head "$HEAD_SHA"
 
-  rust:
-    name: Rust (src-tauri)
+  # ---------------------------------------------------------------------------------------------
+  # Rust worker jobs (windows-latest, parallel, skipped on docs-only pull requests)
+  #
+  # Windows on purpose: this is the platform the project is developed and released on, and
+  # src-tauri/.cargo/config.toml carries x86_64-pc-windows-msvc rustflags.
+  #
+  # Swatinem/rust-cache, as in hardening.yml: each Rust job uses its own `shared-key` (the job id)
+  # so parallel jobs do not overwrite each other's cache. Saved from `main` and from the trunk,
+  # never from a pull request. The rust-environment hash is off, and the pinned `rust-toolchain.toml`
+  # file is in the key instead (2026-11-19 fix for PR vs trunk rust-environment hash mismatch).
+  # ---------------------------------------------------------------------------------------------
+
+  rust-fmt:
+    name: Rust Format
     needs: scope
     if: ${{ !cancelled() && needs.scope.outputs.docs_only != 'true' }}
-    # Windows on purpose: this is the platform the project is developed and released on, and
-    # src-tauri/.cargo/config.toml carries x86_64-pc-windows-msvc rustflags.
     runs-on: windows-latest
-    # 120, not 90: the R1c dependency graph (burn 0.22, cubecl, wgpu 30) takes a cold Windows build
-    # of `cargo test` to ~53 minutes. At 90 the first run after the lockfile change spent its last
-    # 21 minutes saving a multi-gigabyte target directory and was cancelled with every gate green.
-    timeout-minutes: 120
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: src-tauri
@@ -96,25 +113,11 @@ jobs:
           cargo --version
           cargo clippy --version
 
-      # Swatinem/rust-cache, as in hardening.yml, instead of caching the whole target directory with
-      # actions/cache. It keeps the registry, ~/.cargo/bin (cargo-audit and cargo-deny are built from
-      # source below, several minutes each) and dependency artifacts, and drops workspace artifacts
-      # before saving. The key covers Cargo.lock and the rustc version.
-      #
-      # Saved from `main` and from the trunk, never from a pull request. A cache saved by a pull request
-      # is visible to that pull request alone, so saving there buys nothing for the next one and costs
-      # the upload. Pull requests restore the newest cache their base branch (the trunk) or `main`
-      # saved, by prefix.
-      #
-      # The rust-environment hash is off, and the toolchain file is in the key instead. On 2026-11-19
-      # the hash computed on pull requests (e5832507) differed from the one `main` saved under
-      # (44e942f4) with the same rustc 1.98.1, so no prefix matched and every pull request rebuilt from
-      # nothing. The pinned toolchain is what must invalidate the cache; anything else that changes a
-      # compiler input is caught by Cargo's own fingerprints, which rebuild only what changed.
       - name: Cache cargo registry, tools and dependencies
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          shared-key: rust-fmt
           add-rust-environment-hash-key: false
           key: toolchain-${{ hashFiles('rust-toolchain.toml') }}
           save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/ecological-selection' }}
@@ -122,6 +125,36 @@ jobs:
       - name: cargo fmt --check
         if: ${{ !cancelled() }}
         run: cargo fmt --check
+
+  rust-audit:
+    name: Rust Security Audit (cargo-audit)
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.docs_only != 'true' }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+
+      - name: Show toolchain
+        run: |
+          rustc --version
+          cargo --version
+          cargo clippy --version
+
+      - name: Cache cargo registry, tools and dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: rust-audit
+          add-rust-environment-hash-key: false
+          key: toolchain-${{ hashFiles('rust-toolchain.toml') }}
+          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/ecological-selection' }}
 
       # Nothing checked Rust advisories before this. There were five, including gix-fs
       # RUSTSEC-2024-0350 (arbitrary code execution, CVSS 8.8) reachable through burn's `train`
@@ -138,6 +171,36 @@ jobs:
         if: ${{ !cancelled() }}
         run: cargo audit
 
+  rust-deny:
+    name: Rust Dependency Policy (cargo-deny)
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.docs_only != 'true' }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+
+      - name: Show toolchain
+        run: |
+          rustc --version
+          cargo --version
+          cargo clippy --version
+
+      - name: Cache cargo registry, tools and dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: rust-deny
+          add-rust-environment-hash-key: false
+          key: toolchain-${{ hashFiles('rust-toolchain.toml') }}
+          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/ecological-selection' }}
+
       # OSS-012. `cargo audit` answers "is anything here vulnerable"; it cannot answer "what licenses
       # does this graph actually drag in, and is anything coming from a source nobody vetted". That
       # second question only became answerable once the project chose its own license (`MIT OR
@@ -153,13 +216,39 @@ jobs:
         if: ${{ !cancelled() }}
         run: cargo deny check
 
+  rust-clippy-desktop:
+    name: Rust Clippy (desktop)
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.docs_only != 'true' }}
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+
+      - name: Show toolchain
+        run: |
+          rustc --version
+          cargo --version
+          cargo clippy --version
+
+      - name: Cache cargo registry, tools and dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: rust-clippy-desktop
+          add-rust-environment-hash-key: false
+          key: toolchain-${{ hashFiles('rust-toolchain.toml') }}
+          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/ecological-selection' }}
+
       - name: cargo clippy --all-targets -D warnings
         if: ${{ !cancelled() }}
         run: cargo clippy --all-targets --features desktop -- -D warnings
-
-      - name: cargo clippy (anima-worldgen CPU reader/generate/bake)
-        if: ${{ !cancelled() }}
-        run: cargo clippy -p anima-worldgen --all-targets --features reader,generate,bake -- -D warnings
 
       # G2 gate #2: a DEFAULT build must not compile the optional subsystems. Checking it here — not
       # just that it builds, but that the crates are absent from the dependency graph — is what stops
@@ -179,6 +268,70 @@ jobs:
           echo "forbidden engine/GPU crates present in anima-worldgen tree: $worldgen_leaked"
           test "$worldgen_leaked" -eq 0
 
+  rust-clippy-worldgen:
+    name: Rust Clippy (anima-worldgen)
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.docs_only != 'true' }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+
+      - name: Show toolchain
+        run: |
+          rustc --version
+          cargo --version
+          cargo clippy --version
+
+      - name: Cache cargo registry, tools and dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: rust-clippy-worldgen
+          add-rust-environment-hash-key: false
+          key: toolchain-${{ hashFiles('rust-toolchain.toml') }}
+          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/ecological-selection' }}
+
+      - name: cargo clippy (anima-worldgen CPU reader/generate/bake)
+        if: ${{ !cancelled() }}
+        run: cargo clippy -p anima-worldgen --all-targets --features reader,generate,bake -- -D warnings
+
+  rust-ipc-bindings:
+    name: Rust IPC Bindings
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.docs_only != 'true' }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+
+      - name: Show toolchain
+        run: |
+          rustc --version
+          cargo --version
+          cargo clippy --version
+
+      - name: Cache cargo registry, tools and dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: rust-ipc-bindings
+          add-rust-environment-hash-key: false
+          key: toolchain-${{ hashFiles('rust-toolchain.toml') }}
+          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/ecological-selection' }}
+
       # G1.4 parity gate. ts-rs writes src/types/generated/ during `cargo test`; if a Rust IPC
       # struct changed without its TypeScript being regenerated, the working tree is dirty here and
       # this fails. That is the check that would have caught `head_directions` being a map on one
@@ -188,6 +341,38 @@ jobs:
         run: |
           cargo test --lib export_bindings
           git diff --exit-code -- ../src/types/generated
+
+  rust-tests-desktop:
+    name: Rust Tests (desktop)
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.docs_only != 'true' }}
+    runs-on: windows-latest
+    # 120, not 90: the R1c dependency graph (burn 0.22, cubecl, wgpu 30) takes a cold Windows build
+    # of `cargo test` to ~53 minutes, plus cache upload on trunk runs.
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+
+      - name: Show toolchain
+        run: |
+          rustc --version
+          cargo --version
+          cargo clippy --version
+
+      - name: Cache cargo registry, tools and dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: rust-tests-desktop
+          add-rust-environment-hash-key: false
+          key: toolchain-${{ hashFiles('rust-toolchain.toml') }}
+          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/ecological-selection' }}
 
       - name: cargo test
         if: ${{ !cancelled() }}
@@ -223,6 +408,36 @@ jobs:
         if: ${{ !cancelled() }}
         run: node ../scripts/check_test_targets.mjs ../cargo-test-output.txt --profile desktop
 
+  rust-tests-worldgen:
+    name: Rust Tests (anima-worldgen)
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.docs_only != 'true' }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+
+      - name: Show toolchain
+        run: |
+          rustc --version
+          cargo --version
+          cargo clippy --version
+
+      - name: Cache cargo registry, tools and dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: rust-tests-worldgen
+          add-rust-environment-hash-key: false
+          key: toolchain-${{ hashFiles('rust-toolchain.toml') }}
+          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/ecological-selection' }}
+
       - name: cargo test (anima-worldgen CPU reader/generate/bake)
         if: ${{ !cancelled() }}
         shell: bash
@@ -234,22 +449,47 @@ jobs:
         if: ${{ !cancelled() }}
         run: node ../scripts/check_test_targets.mjs ../cargo-test-worldgen-output.txt --profile worldgen-cpu
 
-      # The licensing artifacts run on THIS job, not the frontend one, because all of them read the
-      # Rust graph with `cargo tree --features desktop` — and this is the job that has a toolchain
-      # and a warm cargo cache. They also need `node_modules` to read each npm package's own
-      # manifest and licence files, hence the install step below.
-      #
-      # `cargo tree` resolves for the HOST target, so these artifacts describe a Windows build. That
-      # is why they run here and not on the ubuntu job: regenerating them there would produce a
-      # different, equally correct, inventory and the freshness gates would report the runner rather
-      # than the dependency graph.
+  rust-compliance:
+    name: Licences, SBOM & NOTICE
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.docs_only != 'true' }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+
+      - name: Show toolchain
+        run: |
+          rustc --version
+          cargo --version
+          cargo clippy --version
+
+      - name: Cache cargo registry, tools and dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: rust-compliance
+          add-rust-environment-hash-key: false
+          key: toolchain-${{ hashFiles('rust-toolchain.toml') }}
+          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/ecological-selection' }}
+
+      # The licensing artifacts run on Windows, not the ubuntu frontend jobs, because all of them
+      # read the Rust graph with `cargo tree --features desktop` — and `cargo tree` resolves for the
+      # HOST target, so these artifacts describe a Windows build. Regenerating them on ubuntu would
+      # produce a different, equally correct, inventory and the freshness gates would report the
+      # runner rather than the dependency graph. They also need `node_modules` to read each npm
+      # package's own manifest and licence files, hence the install step below.
       #
       # Measured 2026-07-27: 419 crates, 21 npm components with bytes in `dist/`, 18 installed but
-      # not distributed — 458 total. (This comment previously said "419 crates and 45 npm packages";
-      # 45 was never a measured number, and the npm figure was in any case counting the install
-      # closure as though it were the ship closure.) The counts in the artifacts are derived, so
-      # they cannot go stale the way this sentence did — but a stale artifact under-attributes
-      # silently, which is what these four steps exist to prevent.
+      # not distributed — 458 total. The counts in the artifacts are derived, so they cannot go
+      # stale — but a stale artifact under-attributes silently, which is what these four steps exist
+      # to prevent.
       - name: Install root dependencies (for the npm inventory)
         if: ${{ !cancelled() }}
         working-directory: .
@@ -282,6 +522,43 @@ jobs:
         working-directory: .
         run: npm run check:notice
 
+  rust-repo-graphs:
+    name: Repo Graph Checks (flora, dataflow)
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.docs_only != 'true' }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+
+      - name: Show toolchain
+        run: |
+          rustc --version
+          cargo --version
+          cargo clippy --version
+
+      - name: Cache cargo registry, tools and dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: rust-repo-graphs
+          add-rust-environment-hash-key: false
+          key: toolchain-${{ hashFiles('rust-toolchain.toml') }}
+          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/ecological-selection' }}
+
+      # `check:flora-footprint` bundles `scripts/_flora_footprint_probe.ts` with rolldown and
+      # measures real `three` meshes from root `node_modules`.
+      - name: Install root dependencies (for the npm inventory)
+        if: ${{ !cancelled() }}
+        working-directory: .
+        run: npm ci --no-audit --no-fund
+
       - name: Declared flora footprints match the real geometry
         if: ${{ !cancelled() }}
         working-directory: .
@@ -295,14 +572,87 @@ jobs:
           cargo modules dependencies --lib --no-externs --package anima-engine > ../dataflow-truth.dot
           python3 ../scripts/verify_dataflow.py ../dataflow.json ../dataflow-truth.dot 1
 
-  frontend:
-    name: Frontend
+  rust:
+    name: Rust (src-tauri)
+    needs:
+      - scope
+      - rust-fmt
+      - rust-audit
+      - rust-deny
+      - rust-clippy-desktop
+      - rust-clippy-worldgen
+      - rust-ipc-bindings
+      - rust-tests-desktop
+      - rust-tests-worldgen
+      - rust-compliance
+      - rust-repo-graphs
+    if: ${{ always() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 5
     steps:
-      # Full history: `scripts/paper/incident_dates.mjs` (tests/frontend/incidentDates.test.ts)
-      # resolves every commit named in docs/paper/data/incidents.csv and reads its committer date.
-      # The default depth-1 checkout has none of them, so the check could only fail here.
+      - name: Summarize Rust (src-tauri) checks
+        shell: bash
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          DOCS_ONLY: ${{ needs.scope.outputs.docs_only }}
+          R_RUST_FMT: ${{ needs.rust-fmt.result }}
+          R_RUST_AUDIT: ${{ needs.rust-audit.result }}
+          R_RUST_DENY: ${{ needs.rust-deny.result }}
+          R_RUST_CLIPPY_DESKTOP: ${{ needs.rust-clippy-desktop.result }}
+          R_RUST_CLIPPY_WORLDGEN: ${{ needs.rust-clippy-worldgen.result }}
+          R_RUST_IPC_BINDINGS: ${{ needs.rust-ipc-bindings.result }}
+          R_RUST_TESTS_DESKTOP: ${{ needs.rust-tests-desktop.result }}
+          R_RUST_TESTS_WORLDGEN: ${{ needs.rust-tests-worldgen.result }}
+          R_RUST_COMPLIANCE: ${{ needs.rust-compliance.result }}
+          R_RUST_REPO_GRAPHS: ${{ needs.rust-repo-graphs.result }}
+        run: |
+          set -euo pipefail
+          echo "scope=$SCOPE_RESULT docs_only=${DOCS_ONLY:-false}"
+          pairs=(
+            "Rust Format:$R_RUST_FMT"
+            "Rust Security Audit (cargo-audit):$R_RUST_AUDIT"
+            "Rust Dependency Policy (cargo-deny):$R_RUST_DENY"
+            "Rust Clippy (desktop):$R_RUST_CLIPPY_DESKTOP"
+            "Rust Clippy (anima-worldgen):$R_RUST_CLIPPY_WORLDGEN"
+            "Rust IPC Bindings:$R_RUST_IPC_BINDINGS"
+            "Rust Tests (desktop):$R_RUST_TESTS_DESKTOP"
+            "Rust Tests (anima-worldgen):$R_RUST_TESTS_WORLDGEN"
+            "Licences, SBOM & NOTICE:$R_RUST_COMPLIANCE"
+            "Repo Graph Checks (flora, dataflow):$R_RUST_REPO_GRAPHS"
+          )
+          all_success=true
+          all_skipped=true
+          for entry in "${pairs[@]}"; do
+            label="${entry%%:*}"
+            res="${entry#*:}"
+            echo "  $label -> $res"
+            if [ "$res" != "success" ]; then
+              all_success=false
+            fi
+            if [ "$res" != "skipped" ]; then
+              all_skipped=false
+            fi
+          done
+          if [ "$DOCS_ONLY" = "true" ] && [ "$SCOPE_RESULT" = "success" ] && [ "$all_skipped" = "true" ]; then
+            echo "Rust (src-tauri): PASS (docs-only fast path; all Rust jobs skipped)"
+            exit 0
+          fi
+          if [ "$all_success" = "true" ]; then
+            echo "Rust (src-tauri): PASS (all Rust jobs succeeded)"
+            exit 0
+          fi
+          echo "::error::Rust (src-tauri) summary failed; see job results above."
+          exit 1
+
+  # ---------------------------------------------------------------------------------------------
+  # Frontend worker jobs (ubuntu-latest, parallel, always run even on docs-only pull requests)
+  # ---------------------------------------------------------------------------------------------
+
+  frontend-npm-audit:
+    name: npm Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -310,14 +660,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: npm
-
-      - name: Install root dependencies
-        run: npm ci
-
-      # tests/ is a second npm package with its own lockfile and its own node_modules.
-      - name: Install tests/ dependencies
-        run: npm ci --prefix tests
 
       # Nothing checked dependency advisories before this. The two packages were carrying a critical
       # (vitest UI server: arbitrary file read and execute) and four high findings, all reachable
@@ -336,6 +678,19 @@ jobs:
       - name: npm audit, root and tests (policy in scripts/npm_audit_policy.mjs)
         if: ${{ !cancelled() }}
         run: node scripts/check_npm_audit.mjs
+
+  frontend-hygiene:
+    name: Repo Hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
 
       # `scripts/gen_sbom.mjs` joined a package name to its version with a **literal NUL byte** typed
       # into the source. It worked, and it made git classify the file as binary — `git diff` showed
@@ -358,6 +713,19 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run check:conflict-markers
 
+  frontend-prereg:
+    name: Preregistration Artifacts (E2, E3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
       - name: E2 artifacts match the committed preregistration
         if: ${{ !cancelled() }}
         run: npm run check:e2
@@ -366,9 +734,39 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run check:e3
 
+  frontend-invoke:
+    name: Invoke Contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
       - name: Frontend invoke argument case matches Rust tauri commands
         if: ${{ !cancelled() }}
         run: npm run check:ipc
+
+  frontend-lint:
+    name: Lint & ESLint Ratchet
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install root dependencies
+        run: npm ci
 
       - name: npm run lint
         if: ${{ !cancelled() }}
@@ -378,6 +776,27 @@ jobs:
         if: ${{ !cancelled() }}
         run: node scripts/eslint_ratchet.mjs
 
+  frontend-typecheck:
+    name: Typecheck (tests/)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install root dependencies
+        run: npm ci
+
+      # tests/ is a second npm package with its own lockfile and its own node_modules.
+      - name: Install tests/ dependencies
+        run: npm ci --prefix tests
+
       # `npm run build` typechecks `src/` and `playground/` — the root tsconfig's `include` — and
       # nothing typechecked `tests/`. Vitest transpiles without checking, so the second npm package
       # had drifted to 86 type errors that no command in the repository would report: fixture arrays
@@ -385,19 +804,75 @@ jobs:
       # not exist, `screen.getByTestId` overwritten with a function of the wrong signature. A mock
       # that does not typecheck is a mock that can disagree with the producer, which is the failure
       # mode the generated bindings exist to prevent.
-      #
-      # It runs before the suites on purpose: a shape error here explains a red test below.
       - name: Typecheck the tests/ package
         if: ${{ !cancelled() }}
         run: npm run typecheck:tests
+
+  frontend-unit:
+    name: Unit Tests (src)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install root dependencies
+        run: npm ci
 
       - name: npm run test (src suite)
         if: ${{ !cancelled() }}
         run: npm run test
 
+  frontend-tests:
+    name: Frontend Tests (tests/)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Full history: `scripts/paper/incident_dates.mjs` (tests/frontend/incidentDates.test.ts)
+      # resolves every commit named in docs/paper/data/incidents.csv and reads its committer date.
+      # The default depth-1 checkout has none of them, so the check could only fail here.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install root dependencies
+        run: npm ci
+
+      # tests/ is a second npm package with its own lockfile and its own node_modules.
+      - name: Install tests/ dependencies
+        run: npm ci --prefix tests
+
       - name: npm run test:frontend (tests/ suite)
         if: ${{ !cancelled() }}
         run: npm run test:frontend
+
+  frontend-build:
+    name: Build, Bundle & CSP
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install root dependencies
+        run: npm ci
 
       - name: npm run build
         if: ${{ !cancelled() }}
@@ -432,6 +907,27 @@ jobs:
       - name: Bundle budget and route split
         if: ${{ !cancelled() }}
         run: npm run check:bundle
+
+  frontend-e2e:
+    name: E2E (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install root dependencies
+        run: npm ci
+
+      # tests/ is a second npm package with its own lockfile and its own node_modules.
+      - name: Install tests/ dependencies
+        run: npm ci --prefix tests
 
       # Browser-scope E2E: zero fail, zero skip.
       #
@@ -486,6 +982,19 @@ jobs:
           path: tests/test-results/
           retention-days: 7
 
+  frontend-docs:
+    name: Docs Gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
       - name: Docs link check
         if: ${{ !cancelled() }}
         run: node scripts/check_docs_links.mjs
@@ -506,3 +1015,66 @@ jobs:
       - name: Doc commands static check
         if: ${{ !cancelled() }}
         run: node scripts/check_doc_commands.mjs --static
+
+  frontend:
+    name: Frontend
+    needs:
+      - frontend-npm-audit
+      - frontend-hygiene
+      - frontend-prereg
+      - frontend-invoke
+      - frontend-lint
+      - frontend-typecheck
+      - frontend-unit
+      - frontend-tests
+      - frontend-build
+      - frontend-e2e
+      - frontend-docs
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Summarize Frontend checks
+        shell: bash
+        env:
+          R_NPM_AUDIT: ${{ needs.frontend-npm-audit.result }}
+          R_HYGIENE: ${{ needs.frontend-hygiene.result }}
+          R_PREREG: ${{ needs.frontend-prereg.result }}
+          R_INVOKE: ${{ needs.frontend-invoke.result }}
+          R_LINT: ${{ needs.frontend-lint.result }}
+          R_TYPECHECK: ${{ needs.frontend-typecheck.result }}
+          R_UNIT: ${{ needs.frontend-unit.result }}
+          R_TESTS: ${{ needs.frontend-tests.result }}
+          R_BUILD: ${{ needs.frontend-build.result }}
+          R_E2E: ${{ needs.frontend-e2e.result }}
+          R_DOCS: ${{ needs.frontend-docs.result }}
+        run: |
+          set -euo pipefail
+          pairs=(
+            "npm Audit:$R_NPM_AUDIT"
+            "Repo Hygiene:$R_HYGIENE"
+            "Preregistration Artifacts (E2, E3):$R_PREREG"
+            "Invoke Contract:$R_INVOKE"
+            "Lint & ESLint Ratchet:$R_LINT"
+            "Typecheck (tests/):$R_TYPECHECK"
+            "Unit Tests (src):$R_UNIT"
+            "Frontend Tests (tests/):$R_TESTS"
+            "Build, Bundle & CSP:$R_BUILD"
+            "E2E (Playwright):$R_E2E"
+            "Docs Gates:$R_DOCS"
+          )
+          all_success=true
+          for entry in "${pairs[@]}"; do
+            label="${entry%%:*}"
+            res="${entry#*:}"
+            echo "  $label -> $res"
+            if [ "$res" != "success" ]; then
+              all_success=false
+            fi
+          done
+          if [ "$all_success" = "true" ]; then
+            echo "Frontend: PASS (all Frontend jobs succeeded)"
+            exit 0
+          fi
+          echo "::error::Frontend summary failed; see job results above."
+          exit 1
