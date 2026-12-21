@@ -2,7 +2,7 @@
 title: Chạy coding agent trên Anima Engine
 status: active
 owner: maintainers
-last_reviewed: 2026-11-24
+last_reviewed: 2026-11-27
 review_cycle: monthly
 ---
 
@@ -464,6 +464,28 @@ QD-BIO-D4 = a brain-body interface ADR (per-segment CPG drive by the brain) come
             (genotype.rs:253).
             (D1-D4: owner in chat, 2026-11-24: "Duyệt D1–D4", on the lead's review of the six Gemini Deep
             Research reports, hub RESEARCH_REVIEW_2026-11-24_modern_biology.md.)
+QD-WCHG   = ADR-0016 (changing world surface; natural disasters) has its six open gates decided, all as
+            recommended (owner in chat, 2026-11-26 night: "Approve as recommended", after asking for
+            natural disasters):
+            D-WCHG-1 (A): a compact Tier-2 SurfaceDeltaOverlay on the 256^2 sim grid (delta elevation,
+            water stage, cover disturbance, burn timer, dirty-chunk mask) with a bounded per-era event
+            log, about 1 MiB fixed.
+            D-WCHG-2 (A): a Tier-3 era transition when an event's peak |dh| >= 120 m, or it touches
+            >= 5% of land, or cumulative Tier-2 drift crosses its threshold, or an island is created or
+            submerged.
+            D-WCHG-3 (A): bounded tsunami runup as a Tier-2 surface-water pulse through the
+            DynamicFields water budget, after the W2/W3 fault and landslide work.
+            D-WCHG-4 (A): after an era bake, creatures on safe land carry over intact; those stranded on
+            new deep water or active lava die to Detritus unless within R_flee, where mobile animals move
+            to the nearest walkable land (ADR-0001 phenotype kept, no re-rolls).
+            D-WCHG-5 (A): natural hazards are rare by default; frequent eruptions only in an explicit
+            catastrophe scenario.
+            D-WCHG-6 (A): G-SHAPE, G-COMP v2 and G-SIM run after every Tier-3 bake; G-SIM is hard, and
+            geomorphic or biome shifts are reported honestly, never tuned.
+            The cards are W1-W7 (docs/ai/planning/2026-11-24-world-change-cards.md), in their dependency
+            order. Hazards are opt-in world laws (the EVOLUTION_EXPERIMENT_CONTRACT rule): the frozen
+            SEL2-P2 and every prereg_* stay bit-identical. Suffocation by volcanic gas or drowning goes
+            through the respiration design RESP-D, not through these cards.
 QD-ADR0014 = ADR-0014 (shared island, host and guests; PR #256) is accepted with all 24 D-slots as recommended:
             immediate release on disconnect; exclusive possession; bincode quantized deltas at about 20 Hz with a
             LAN cap of 16 guests; interest-area culling with a low-rate global summary; guest-input overflow
@@ -516,6 +538,102 @@ QD-GENESIS = first organisms in three phases: G1 fixed, declared founders for th
             modelled. Every run declares its phase in the genesis manifest; experiments never mix phases.
             (Owner in chat, 2026-11-24: "hướng 1 đặt 1 fix cứng để làm được demo đã, tiếp theo sẽ sàng lọc
             1 số để lấy mẫu nâng cấp, cuối cùng làm thật sự sinh vật khởi đầu".)
+QD-PLANT  = ADR-0015 (evolving plants) has its six open gates decided, all as recommended (owner in chat,
+            2026-11-26 night: "Approve as recommended", after asking for plant evolution):
+            D-PLANT-EVO-1 (A): a hybrid of two tiers: individual trees and shrubs, and grass as per-cell
+            populations carrying trait distributions.
+            D-PLANT-EVO-2 (A): the individual tree/shrub cap comes from the P1 BENCH-ENTITIES 60 Hz budget
+            (about 256-500); it overrides the flat max_tree_count of 50 (resources.rs:1218) only when the opt-in law
+            is on.
+            D-PLANT-EVO-3 (A): each grass cell keeps a mean and a bounded genetic variance for quantized
+            life-history traits (growth rate, drought tolerance, defence, palatability, seed dispersal),
+            with fixed memory, strided with REGROWTH_STRIDE.
+            D-PLANT-EVO-4 (A): selfing is allowed with a configurable genetic-load cost in the plant law
+            (for example 30% lower viability or extra embryonic EU per selfed seed), so one seed can found
+            a patch while outcrossed stands outcompete inbred ones.
+            D-PLANT-EVO-5 (A): the grass "patch" inhabit mode waits until after Milestone 1; in M1 only
+            trees and shrubs can be inhabited.
+            D-PLANT-EVO-6 (A): the shared island clock stays fixed whenever any guest is connected,
+            plant or animal; speed-up is only for empty or prehistory islands.
+            ADR-0015 stays proposed until the follow-up that sets it to accepted. The plant law is opt-in;
+            with it off the trunk is bit-identical, and SEL2-P2 and every prereg_* are unchanged.
+QD-1126AM = morning of 2026-11-26 (owner in chat: "Approve as recommended", after the lead's morning report;
+            hub OWNER_APPROVALS_2026-11-26_morning.md):
+            - WV2-BIG-3 replaces C01 only after WV2-BIG-HYDRO and WV2-BIG-FLORA merge, and then needs its own
+              owner yes.
+            - These lead rulings are confirmed:
+              - LR-RNG-1: one RNG-stream registry card comes before any new sim-feature design is implemented.
+              - LR-LOOK-1: the prototype may exceed check:bundle; the real WV2-LOOK card code-splits or carries
+                an explicit, reasoned budget raise.
+              - LR-AUTH-BIG1-BIN.
+              - LR-SCOPE-NIGHT.
+              - LR-AUTH-FLORA-AREA: WV2-BIG-FLORA may edit bake/flora_place.rs plus its own test and note,
+                with C01 bit-identical.
+            - WV2-6 CI takes option 1: the tile pack is published once, and CI fetches and caches it. No ci.yml
+              change now. This is not an approval to publish.
+            - Still open: how WB-D8's coast mix is measured; the D-gates of the night's eight sim-feature
+              designs and of the gap and reverse-evolution notes; the Iris Xe run.
+QD-FOCUS  = release 0.9 and get one scientific result before the living world grows. Owner in chat, 2026-11-26:
+            "Duyệt như đề xuất", on the lead's proposal (hub DECISION_PROPOSAL_QD-FOCUS_2026-11-26.md).
+            FOCUS-1 (A): a hard scope freeze until the v0.9.0 tag.
+            - No new sim-feature design or ADR.
+            - No code for RESP-D, INVERT-D, AERO-D, AQUA-D, FOSS-D, WX-D, PATHO-D, MICRO-D, ADR-0017 or
+              ADR-0018; they stay proposed.
+            - Bug fixes, the release path, the next experiment, and documents that record measurements or
+              decisions continue.
+            - The owner can open an exception with one decision line.
+            - DIRECTION rule L7 is enforced again: a new planning or design document needs a code PR merged
+              since the previous one.
+            FOCUS-2 (A): the 0.9 path, in this order:
+            1. WV2-BIG-HYDRO and WV2-BIG-FLORA, plus the G-SHAPE diagnosis.
+            2. WV2-BIG-3 replaces C01 once, with its own owner yes.
+            3. One public tile release, after the owner's final yes naming the asset and its size.
+            4. WV2-6 merges after the Iris Xe gate.
+            5. The real WV2-LOOK card (QD-WV2-LOOK, LR-LOOK-1).
+            6. v0.9.0-rc.1, then three MP-5.1 sessions, then v0.9.0.
+            WB-D4 (a) stands.
+            FOCUS-3 (A):
+            - The frozen SEL2-P2 (#290) runs once on Windows 1, between release cards, and gets its RESULT.md.
+            - A REPLAY-1 preregistration is drafted, docs only: many seeds forked from one checkpoint, one factor
+              changed against a control arm, measuring whether lineages converge or diverge.
+            - QD-LAW1 is unchanged. The order of REPLAY-1 and LAW1 is set when both are ready to freeze.
+            - REPLAY-1 serves QD-ISLAND (owner in chat, 2026-11-26: "Phục vụ QD-ISLAND"). QD-ISLAND stays the
+              flagship question. REPLAY-1 replays island worlds from one checkpoint, to test whether the island
+              rule's outcome repeats across replays. The lead's proposal had called REPLAY-1 the flagship
+              without checking QD-ISLAND.
+            FOCUS-4 (A): the living world reopens after v0.9.0, in this order:
+            1. The RNG-stream registry card (LR-RNG-1).
+            2. The time-law card: P0 in the gap note, since 1 day = 20 min and 1 year = 90 min.
+            3. One feature at a time. Each needs its design's D-gates decided, a preregistered question that it
+               serves, and an opt-in flag that keeps the baselines and SEL2-P2 bit-identical.
+            QD-REALMS (after the SEL2-P result; water, then sky, then underground) and QD-SCOPE still apply.
+            FOCUS-5 (A): one card (anima-case, reviewer anima-mac) lets the Rust (src-tauri) job pass fast on a
+            docs-only diff.
+            - The required check names stay the same.
+            - The card defines "docs-only" only after listing every Rust test that reads docs/ or *.md.
+            - Negative control: a .rs change still runs in full.
+            FOCUS-6 (A): STATE §3.00 gains two counters, updated at each STATE-SYNC:
+            - designs proposed against designs implemented;
+            - experiments with a RESULT.md, conclusive against not conclusive.
+QD-SEL2P2-RUN = the code SEL2-P2 runs on. Owner in chat, 2026-11-27 00:15 ICT: "Chọn (a) mã ghim".
+            Context: the frozen preregistration (#290, PR merged 81eb1e8e) pins commit f195a361, but no
+            SEL2-P2 runner existed, so FOCUS-3's single run could not start. anima-case reported this in a
+            BLOCKED mail on 2026-11-26. The lead answered it late and queued the run anyway. Option (a) was
+            chosen over (b), the trunk plus a runner plus a preregistration amendment, because the live
+            simulation code has drifted since f195a361.
+            (a) The run uses the pinned code f195a361, plus #290's twelve files copied byte for byte from
+            81eb1e8e (package.json excluded), plus one new runner:
+            - The runner is src-tauri/examples/run_sel2p2_experiment.rs plus src-tauri/tests/
+              sel2p2_runner_tests.rs, with zero edits under src-tauri/src/.
+            - It runs the steps in the preregistered order: the QD-SEL2g baseline-ref pre-smoke, the blind
+              smoke (C1..C5, a hard stop), then the confirmation. It stays blind to trait_mass.
+            - Card SEL2-P2-RUNNER, PR #330. anima-case writes it and anima-mac reviews it.
+            The run is made exactly once, at the VERIFIED runner head:
+            - the binary's sha256 is recorded before and after;
+            - outputs and RESULT.md are committed on top, citing the run commit's full sha;
+            - if the verifier rejects the run, the result is a BLOCKED, never an edit to the verifier.
+            The trunk is merged into the branch only after the run is VERIFIED. The compile fix for the
+            trunk's newer struct fields is a separate commit that comes after the results.
 MAP-D4    = World v2 WV2-4 official artifact (PR #249): no pre-registered candidate passes the 15 gates at
             4096^2 (C01 passes 2/15, C08 1/15); the root cause is a truncated channel network
             (omega_max = 3), which cascades into zero waterfalls, lake area 11-31x below the floor, a
@@ -539,6 +657,198 @@ MAP-D5    = after WV2-PHYS2 (PR #270: S2_1 = P01 at 4096^2 passes 9/15 gates, C0
             code and thresholds unchanged, every candidate pre-registered in the note before it is
             measured, artifacts/world-v2/ untouched. Replacing C01 with any candidate is a separate
             owner decision. (Owner in chat, 2026-11-25: "Keep C01, do PHYS3".)
+MAP-D6    = WV2-PHYS3 (PR #274): the Round-6c candidate S2_6 (coast_frac_amp 0.058, 4096^2) passes
+            10/15 gates with zero regressions against PHYS2 S2_1 (9/15), and it removes C01's summit
+            clipping (max 5,667 m, 0 cells >= 5,699 m; C01 has 514 cells at the 5,700 m ceiling). The same
+            code at the default 0.055 (S2_5) passes 8/15 and fails m1 and m2, and S2_6 passes m2 by 0.05
+            (rs 57.32 < ww 57.37). Decision: #274 merges with default_coast_frac_amp raised to 0.058, so
+            the trunk default reproduces S2_6, once (a) a default run reproduces S2_6 bit for bit and is
+            re-verified, and (b) the same check at 0.057 and 0.059 (4096^2) is measured and reported in
+            the note. The neighbours inform; they do not gate the merge. C01 stays under
+            artifacts/world-v2/ (MAP-D5 unchanged). Replacing C01 with S2_6 is decided later, together
+            with WV2-6, and needs the robustness result. (Owner in chat, 2026-11-25, accepting the
+            lead's recommendation: "oke làm theo ý bạn".)
+MAP-D6a   = amends MAP-D6 after WV2-PHYS3-FINISH Round 7 (anima-mac, BLOCKED of 2026-11-25). Three
+            findings: S2_6 sets two keys, fluvial_k_mult 2.40 and coast_frac_amp 0.058, so raising one
+            default cannot reproduce it (the zero-preset default run at 0.058 passes 8/15); a 0.058
+            default fails a crate test that does not use the 0.055 literal (biomes.rs:1498, seed 10009,
+            Mangrove 32 < 40); and both neighbours regress one gate each (0.057 G-SHAPE.1, 0.059
+            G-SHAPE.2), so S2_6 sits on a knife edge. Decision: the config.rs defaults stay at 0.055 and
+            1.65; #274 merges with exactly pipeline.rs and its note, and condition (a) of MAP-D6 is met
+            by S2_6's explicit parameter set, written complete in the note, reproducing S2_6 bit for bit
+            on the same platform. No test is edited or loosened. A PHYS4 candidate is likewise a
+            parameter set. (Lead ruling LR-PHYS3-1; owner in chat, 2026-11-25 evening: "Agree, keep
+            defaults".)
+MAP-D8    = WV2-BIG-3, FOCUS-2 step 2: the provisional C01 is replaced once by BIG_4096_v2, the 81.92 km
+            world at 4096^2 and 20 m cells.
+            The world is accepted at 9/15 gates under the 81.92km verifier profile. The six that fail are
+            G-SHAPE.2, .3, .4, .5 and .7, and G-COMP-v2.C4.
+            - Seed 0x57563201 (1465266689).
+            - Preset src-tauri/crates/anima-worldgen/presets/wv2_big_81920.toml, copied to
+              artifacts/world-v2/preset_v2.toml.
+            - Code: the trunk after WV2-BIG-HYDRO (#327, 69746175) and WV2-BIG-FLORA (#320, 6bf7148d).
+            - Evidence (BIG-3-EVIDENCE: anima-mac on macOS arm64, VERIFIED by anima-case on Windows 1):
+              world_sha256 01956959..., sim_world_identity 1d313005... (1,445,892 B), look-only pack archive
+              190,071,986 B.
+            gates.json records "status": "accepted" and "decision": "MAP-D8", with every measured field as
+            written, overall_pass false included. The all-15-gates test stays #[ignore]d by name, with a
+            MAP-D8 reason in scripts/test_target_policy.mjs. Gates and thresholds are unchanged.
+            The FOCUS-2 order is kept: WV2-LOOK lands after the public tile release.
+            Not decided here: publishing the tile pack, or any GitHub Release. Each needs its own owner yes
+            naming the asset and its size.
+            A later world change gives the desktop a new sim_world_identity again, so saves made on
+            BIG_4096_v2 are then refused, as WV2-7 does.
+            Card docs/ai/planning/2026-11-26-wv2-big-3-card.md; anima-mac builds it and anima-case reviews
+            it.
+            (Owner in chat, 2026-11-27 02:16 ICT, "Duyệt như đề xuất", on the lead's proposal: accept at
+            9/15 under a new decision id, this seed and preset, keep the FOCUS-2 order.)
+QD-WV2-6-PREVIEW = a dev-only WV2-6 preview with locally baked tiles (PR #278, titled "[PREVIEW — do not
+            merge]"), so the owner can see World v2 C01 in a viewer before the full card. It is never
+            merged and ships in no build. The full WV2-6 card keeps its two owner gates: the public tile
+            release (~145 MB on GitHub Releases) and the Iris Xe performance gate on the Dell. (Owner in
+            chat, 2026-11-25: "Yes, preview".)
+QD-GATES-1125 = the owner delegated the open release and world gates to the lead's plan (owner in chat,
+            2026-11-25 evening: "đồng ý theo suggest của bạn"). The plan:
+            (1) #188 is closed as superseded by #196 (anima-dell's assessment); its branch is kept.
+            (2) MAP-D7: C01 is replaced once, not now. After #274 merges (MAP-D6) and WV2-PHYS4 has had
+            two nights, the best Stage-2 candidate with zero regressions against S2_6 and a reported
+            neighbour check replaces C01 under artifacts/world-v2/, with a re-bake of the tile pack, so
+            the tiles are baked and published only for the final world. A new sim_world_identity means
+            old saves are refused, as WV2-7 already does.
+            (3) QD-TRIAL-V3: the owner's hands-on trial uses an internal Windows test installer built by
+            anima-case from the WV2-6 branch with locally staged tiles, shared through the hub and never
+            published. The same build serves as the "after" side of the Iris Xe gate, which the owner
+            runs on the Dell from anima-dell's runbook.
+            (4) The tile pack is published once, for the final world, as a GitHub Release asset before
+            v0.9.0-rc.1 is built, because the release-build workflow must fetch it. This moves the
+            publication date in QD-WV25 (b) earlier. The lead asks the owner for a final yes, naming the
+            asset and its size, before anything is uploaded. The rc is then cut per QD-REL09 after WV2-6
+            merges; the owner pushes main and the tag (G4).
+            (5) C16 SEL2P2-FREEZE: anima-case opens the win/sel2p2-freeze draft PR, a peer verifies that
+            it freezes exactly QD-SEL2P2-D1..D7 and the VIAB-2 settings, and the lead merges it when it
+            is VERIFIED at the head and green. That merge is the preregistration freeze.
+QD-GATES-1127 = the owner's answers to the eight gates of START_2026-11-27_AM, given together on the
+            lead's recommendations (owner in chat, 2026-11-27 11:43 ICT: "Duyệt các cổng như đề xuất").
+            Each item grants only what it names.
+            (1) The single public tile release (FOCUS-2 step 3) is approved. It is a GitHub prerelease,
+            not a draft, tagged v0.9.0-internal at 6c6b86c7c859aa03f55a346bf12deb6bdec815ec, with one
+            asset: world_v2_1d313005_tiles.tar.gz, 190,071,986 B, SHA-256
+            4fdad1df3acd6ad32075365e754fbb56e5c511ff01ebaa47ae14d9267c7d7d0f, copied from the hub's
+            BIG-3-EVIDENCE pack. The owner publishes it himself; the lead and the agents never create a
+            release or upload tiles. After the asset exists, card CI-TILES (anima-case, reviewer
+            anima-mac) adds a ci.yml step on #291 that fetches the pack and checks its size and hash
+            before test:e2e.
+            (2) SEL2-P2 provenance, option 1 of anima-case's BLOCKED of 2026-11-26: the confirmation is
+            re-emitted once from the 48 checkpoints of the single run, with the same binary (5217be55...)
+            and no rebuild, after src-tauri/gen/schemas/ is restored (the two files differ only in line
+            endings). Zero seeds are simulated again. The original confirmation/ is kept outside the
+            repository. Every file other than provenance must come out byte-identical to it, and
+            RESULT.md states the deviation, including that smoke/provenance.json still lists the two
+            paths. The verifier is not edited. QD-SEL2P2-RUN otherwise stands.
+            (3) WV2-6-INSTR is authorized as the runbook's §4.3 frontend card (anima-mac, reviewer
+            anima-case). It lands on the trunk, so that builds B0 and A1 both carry the recorder.
+            IX-D1..IX-D7 are approved as written. PresentMon is not approved (NR-D7 unchanged).
+            (4) The Iris Xe run: the owner operates it on the Dell from the runbook, after (1), (3) and
+            the two installers exist. Agents never run the desktop app.
+            (5) Not answered by this yes: the WB-D5 look check of HEIGHT_RATIO 0.10 is the owner's own
+            eye check of the WV2-BIG-4 captures, and it stays open.
+            (6) #291 WV2-6 merges after (1), (3), (4) and the WB-D5 look, on the owner's go.
+            (7) LR-GSHAPE-GATE is confirmed: "no other gate worse" is judged gate by gate, so a candidate
+            that turns any passing gate to FAIL is rejected. G3 (#325) turns C3.Lakes from PASS to FAIL
+            on HYDRO, so #325 is closed as rejected. A new G3 variant would be a new, pre-registered
+            candidate.
+            (8) The MP-5.2 security-report channel is GitHub private vulnerability reporting. The owner
+            enables it in the repository's settings, and SECURITY.md (#335) names it. #335 merges once
+            it is VERIFIED with the channel filled in and the setting is on.
+QD-GATES-1127C = four owner chat decisions of 2026-11-27 recorded verbatim, plus one lead ruling
+            (labelled explicitly as a lead ruling; no new decision text added):
+            (1) Owner in chat, 2026-11-27: "Approve option 2" (WV2-6-INSTR bundle budget, landed in
+            #338 at e10c0efc / 684c6ed2, verdicts/WV2-6-INSTR_684c6ed2.md): lazy PerfOverlay.tsx, total
+            JS budget raised from 2006 to 2022 KiB, WorldShowcase chunk staying at most 175 KiB.
+            (Source: MSG_20261127_072100_from_owner_r10_facts_update_dell.md, START_2026-11-27_NIGHT.md.)
+            (2) Owner in chat, 2026-11-27: "Option 1: match trees" (WV2-SYNTH-SCALE on #291): on worlds
+            of 81.92 km and larger, synthetic creatures and food are drawn at the same non-metric scale
+            as #291's trees — a measured 6× reduction on BIG_4096_v2 from 1.92 to 0.32 render units
+            per sim unit (verdicts/WV2-SYNTH-SCALE_4c29b5e0.md); everything moves to true metres later,
+            together with the metric flora.
+            (Source: MSG_20261127_093100_from_owner_r10_facts_update2_dell.md, START_2026-11-27_NIGHT.md,
+            verdicts/WV2-SYNTH-SCALE_4c29b5e0.md.)
+            (3) Owner in chat, 2026-11-27: "Start world experiment" (WV2-SHAPE-EXP, PR #339 on
+            win/wv2-shape-exp, milestones M0 to M3 by anima-case with anima-mac reviewing; owner's
+            words: "sông các thứ đang cực tệ"): a side-branch experiment on #337 option B (the uplift
+            and erosion generator change) only. It is not a decision to replace the world, decides
+            neither #337 D1 nor D2, and makes no release change; v0.9.0-internal, BIG_4096_v2, and the
+            #337 owner slots stay open/unchanged until the owner sees the M3 candidate.
+            (Source: MSG_20261127_100200_from_owner_shape_exp_record_dell.md, START_2026-11-27_NIGHT.md.)
+            (4) LEAD RULING (not an owner decision; within the owner's "Option 1: match trees" and the
+            card's 40 px fallback, after anima-case stopped with BLOCKED MSG_20261127_094111 at 0.16):
+            use 0.32 render units per sim unit; scale only the two LiveAgents.tsx constants, and only
+            on the 81.92 km path; agentPose.ts unchanged (VERIFIED by anima-mac at 4c29b5e0,
+            verdicts/WV2-SYNTH-SCALE_4c29b5e0.md).
+            (Source: MSG_20261127_112000, recorded in MSG_20261127_112200_from_owner_r10_facts_update3_dell.md
+            and START_2026-11-27_NIGHT.md.)
+            (5) Owner in chat, 2026-11-27: "Chấp nhận ĐẠT" (accepting the WV2-6 Dell Iris Xe gate
+            as PASS with flags on the lead's IX-D7 computation over test_runs/anima-dell_IRISXE-RUN/SUMMARY.md:
+            6/6 valid runs, 100% of 3D work on Intel Iris Xe, AC overlay Balanced 00000000-0000-0000-0000-000000000000).
+            IX-D7 medians: Median FPS B0 21.51 / 24.04 / 9.22 -> 21.51 vs. A1 22.47 / 64.94 / 72.46 -> 64.94
+            (A1 64.94 >= B0 - max(1.0, 3%) = 20.51: PASS; absolute 30 FPS rule N/A because B0 < 30);
+            p5 FPS B0 7.81 / 7.96 / 7.50 -> 7.81 vs. A1 7.89 / 24.57 / 32.05 -> 24.57 (A1 24.57 >= 7.81 - 1.5 = 6.31: PASS);
+            draw-call peak B0 20 vs. A1 27 (<= 60: PASS). Flags recorded: A1 p5 24.57 < 25 (NR-D1);
+            every run >20% away from its build's other runs; Antigravity and Task Manager were open;
+            one msedgewebview2 process grew to 4.35-4.65 GB (anima-mac holds WEBVIEW-MEM); app does not
+            exit within 20 s of window closing (anima-case holds APP-EXIT). Merging #291 remains a
+            separate owner decision.
+            (Source: MSG_20261127_163538_from_anima-dell_irisxe_run_done.md, test_runs/anima-dell_IRISXE-RUN/SUMMARY.md,
+            MSG_20261127_165500_from_owner_irisxe_pass_record_dell.md.)
+QD-WV2-LOOK = after the owner judged the World v2 C01 scene not yet realistic (2026-11-25 evening),
+            the lead prototyped a rendering-only realism pass on mac/wv2-look-proto, on top of #291 at
+            2693116c: slope/altitude terrain shading with side-plane projection on steep faces, aerial
+            perspective, real-scale flora with a flora-driven canopy term, ocean depth colour and
+            natural cave mouths, at 23-29 draw calls on both tiers. It becomes a card, WV2-LOOK, after
+            WV2-6 (#291) merges, and only then: the trunk is merged into the branch (never rebased),
+            a PR is opened and peer-verified with capture:map before/after plus npm run test:e2e with
+            the C01 tiles staged, and the Dell Iris Xe runbook protocol measures it before it merges.
+            The coast is judged against G-REF group 9 (CST-01..CST-04 in the reference board). The
+            prototype's side effects are fixed or recorded in the card: floraClearance canopy radii
+            larger than the rendered trees, the map-edge band lowered visually while colliders keep
+            data heights, and frozen-lake quads hidden on v2. Rendering only: no simulation, world
+            data, verifier or gate change. (Owner in chat, 2026-11-25 evening: "Yes, after WV2-6";
+            on the coast: "tôi nghĩ bạn cần tham khảo bờ biển á".)
+QD-WV2-BIG = World v2 grows. The owner, offered "keep 40.96 km and fix how it reads" or "make the
+            map really larger, e.g. 82 km, four times the area", chose the larger map with more
+            environments (owner in chat, 2026-11-25 night: "cách 2 đi và làm nhiều môi trường hơn").
+            Until a design card settles the details:
+            (1) MAP-D7 is suspended: C01 is not replaced by a 40.96 km candidate.
+            (2) WV2-PHYS4 continues, because its river, valley and lake physics carry over to a larger
+            world; it prefers changes that scale with dx_m and extent_m over 40.96 km-specific tuning.
+            (3) Design card WV2-D2 (anima-dell, docs only, status proposed) proposes: the extent and
+            cell size (8192^2 at 10 m or 4096^2 at 20 m, with pack size, generate time, memory and Iris
+            Xe costs); the environment set, mapped to the G-REF groups and to the generator mechanism
+            that would make each one; every place that assumes 40.96 km, 10 m cells or the 200x200 sim
+            box; which gate thresholds depend on scale; and the release order. The owner decides its
+            open points.
+            Unchanged: LD-1 creature scale, the 256^2 sim grid and MapBounds 200x200 (Stage 4 science
+            does not use C01), C01 as the provisional world until the new one passes its gates, and
+            the tile pack published once, for the final world.
+QD-WV2-D2 = the owner accepted every recommendation of design card WV2-D2 (PR #294,
+            docs/ai/design/2026-11-26-world-v2-scale-up-design.md, section 8) (owner in chat,
+            2026-11-25 night: "Approve as recommended"):
+            WB-D1 (B): 81.92 km at 4096^2 and 20 m cells for v0.9.0; 8192^2 at 10 m waits for P2/P3.
+            WB-D2 (a): one coherent ~11 N tropical world with environments E1-E9; boreal, arctic and
+            temperate-autumn environments wait for a second regional preset after 0.9.
+            WB-D3: a separate 81.92 km verifier profile with the section 5 ranges; the 40.96 km
+            profile and its tests stay unchanged.
+            WB-D4 (a): the public tile release and v0.9.0-rc.1 wait for the 81.92 km world; #291 stays
+            internal under QD-TRIAL-V3.
+            WB-D5 (c): viewer HEIGHT_RATIO 0.10 at 81.92 km, confirmed by eye in WV2-BIG-4; C01 keeps
+            0.14.
+            WB-D6 (a): the 44-byte ANMW v3 header stays; extent_m is read from index.json.
+            WB-D7 (a): the desktop sim stays 256^2 with MapBounds 200x200 (320 m per cell).
+            WB-D8: coastline shares of 55-65% plain-backed, 20-30% fan, delta or mangrove, and a
+            10-20% steep minority, checked by C5b.CoastalPlainProfile in the 81.92 km profile, with
+            the C01, PHYS2 and PHYS3 baselines measured first in WV2-BIG-2.
+            The work follows the design's cards WV2-BIG-1..WV2-BIG-5 plus WV2-LOOK. WV2-BIG-3 replaces
+            C01 once, which supersedes MAP-D7 (suspended by QD-WV2-BIG).
 QD-VIAB2-R = SEL2-P2 VIAB-2 needs a blind 12-seed x 200,000-tick runner that the trunk lacks (the SEL2-P
             runner rejects drift_reset_ticks, runs one seed and emits trait_mass). It is written as one new
             example src-tauri/examples/run_viab2_probe.rs with its own test, on the trunk's
