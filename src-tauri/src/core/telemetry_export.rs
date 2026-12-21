@@ -665,9 +665,29 @@ pub struct RunProvenance {
 }
 
 impl RunProvenance {
+    /// Extract the git revision (or explicit build suffix) from an `ANIMA_BUILD_ID` string.
+    ///
+    /// `build.rs` formats `ANIMA_BUILD_ID` as `<pkg_version>+<revision>.src-<16>.cfg-<16>` or
+    /// `<pkg_version>+<explicit_suffix>`. Taking the slice after the first `'+'` up to the first
+    /// `'.'` (or `"anima-head"` when `'+'` is absent or nothing precedes `'.'`) preserves the full
+    /// revision even for pre-release versions containing hyphens such as `0.9.0-rc.1`.
+    pub fn commit_hash_from_build_id(build_id: &str) -> String {
+        match build_id.split_once('+') {
+            Some((_, after_plus)) => {
+                let rev = after_plus.split('.').next().unwrap_or("");
+                if rev.is_empty() {
+                    "anima-head".to_string()
+                } else {
+                    rev.to_string()
+                }
+            }
+            None => "anima-head".to_string(),
+        }
+    }
+
     pub fn new(seed: u64, duration_ticks: u64) -> Self {
         let b_id = build_identity::build_id();
-        let commit_hash = b_id.split('-').next().unwrap_or("anima-head").to_string();
+        let commit_hash = Self::commit_hash_from_build_id(&b_id);
 
         let now_sec = SystemTime::now()
             .duration_since(UNIX_EPOCH)
