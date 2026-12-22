@@ -21,7 +21,11 @@ không có lệnh nào, và bảy lệnh CLAUDE.md tự liệt kê chỉ là m�
 
 `node scripts/check_ipc_reference.mjs` (một phần của `npm run check:docs`, chạy trên CI) đỏ khi hai
 bảng dưới đây và mã lệch nhau theo **cả hai chiều**: lệnh/event có trong mã mà thiếu ở đây, hoặc có
-ở đây mà mã không còn.
+ở đây mà mã không còn. Gate cũng đỏ khi tiêu đề mục lệnh hoặc cột "Phát ở" chỉ sai tệp, hoặc khi
+cột "Tham số JS" sai tên tham số hay sai dấu `?` của `Option<T>` (kiểu không được kiểm).
+
+Tài liệu không ghi số dòng; chạy `node scripts/check_ipc_reference.mjs --anchors` để in `tệp:dòng`
+hiện tại của từng lệnh và event.
 
 ## Quy tắc tên tham số
 
