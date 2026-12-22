@@ -2693,6 +2693,9 @@ impl SimulationEngine {
                 }
             };
 
+            #[cfg(not(feature = "networking"))]
+            let running_wait_net = Arc::clone(&running_clone_net);
+
             rt.block_on(async {
                 let local_port = {
                     let config = sharding_config_clone
@@ -2701,9 +2704,10 @@ impl SimulationEngine {
                     config.local_port
                 };
 
-                // Cross-shard migration is behind the `networking` feature (G2). Without it the thread
-                // still exists and still owns its channels — it simply has no transport to run, so a
-                // single-node build shuts down through exactly the same path.
+                // Cross-shard migration is behind the `networking` feature (G2). Without it the
+                // thread drops its transport channels at the same point so receivers see the same
+                // `Disconnected` timing, then drops the tokio runtime and polls `running` every
+                // 10 ms with no allocations so its `ExitToken` stays live until `stop()`.
                 #[cfg(not(feature = "networking"))]
                 {
                     let _ = (
@@ -2737,6 +2741,14 @@ impl SimulationEngine {
                     let _ = tokio::join!(server_fut, client_fut);
                 }
             });
+
+            #[cfg(not(feature = "networking"))]
+            {
+                drop(rt);
+                while running_wait_net.load(Ordering::SeqCst) {
+                    thread::sleep(Duration::from_millis(10));
+                }
+            }
         });
 
         let mut threads_lock = self.threads.lock().unwrap_or_else(|e| e.into_inner());
