@@ -2,7 +2,7 @@
 title: Trạng thái dự án và việc cần làm tiếp
 status: active
 owner: maintainers
-last_reviewed: 2026-11-29
+last_reviewed: 2026-12-22
 review_cycle: per-release
 ---
 
@@ -21,7 +21,7 @@ gate chưa xanh.
 
 ## 1. Bảng bằng chứng có thẩm quyền
 
-> ## ⚠️ Đọc trước — bảng 2026-07-27 dưới đây đã cũ; số mới nhất là [§1.i](#1i-đo-2026-11-18-tại-46e25d5--lượt-đo-lại-đầy-đủ-sau-đợt-2-trên-windows-11-x64-thẻ-r0)
+> ## ⚠️ Đọc trước — bảng 2026-07-27 dưới đây đã cũ; số mới nhất là [§1.j](#1j-đo-2026-12-21-tại-283bd659--đo-lại-các-cổng-cargo-và-node-trên-windows-11-x64-thẻ-c4--r1)
 >
 > Hai cây mã đã được **hợp nhất ngày 2026-11-16**: `main` được fast-forward lên thân cây
 > `feat/ecological-selection` (a43872c → bb78e63; `main` là tổ tiên trực tiếp, 0 commit riêng). Thân
@@ -30,14 +30,15 @@ gate chưa xanh.
 > **Status sync (2026-11-29, `STATE-SYNC r12`, written by the lead on the Mac):** `main` was most recently synced with `feat/ecological-selection`
 > at `36234e47` on `2026-11-20` (`#184`, `#189`); the active trunk `feat/ecological-selection` is at
 > `283bd659` (`5` PRs merged since `r11` base `aeb51835`, all on `2026-11-27`/`28` UTC: **`#343`** `STATE-SYNC r11` `89be4447`, **`#345`** `FE-MEM-1` `9cd872cf`, **`#344`** `APP-EXIT` `b93cff07`, **`#346`** `FOUNDING-PREY` `d490cbfe`, and **`#347`** `CI-DETERMINISM-TIMEOUT` `283bd659`). **The continuous run of `2026-11-26 → 30` ended early:** the owner stopped it on `2026-11-29` at about `19:00 ICT` (hub `MSG_20261129_120000_from_owner_continuous_run_ended_*`); the three Gemini workers are idle and only the Mac (the lead) is working. **Release-path defects:** `APP-EXIT` fixed on trunk (`#344`; not re-measured on the Dell); the founding split fixed (`#346`: `700` prey / `300` predators of `1,000`, where the Iris Xe runs had `7` / `993`); `WEBVIEW-MEM` partly addressed (`#345` merged; **`#348`** `FE-MEM-2` draft, whose CI `Frontend` failure under Node 22 is fixed by `8a55384c`, `Frontend` green; **`#349`** `EMIT-BUDGET` proposal draft, reviewed `VERIFIED WITH NITS`, must-fixes applied in `7aa5ac96`); `SIM-TREES-SEA` diagnosed (`test_runs/anima-mac_SIM-TREES-SEA.md`), its follow-ups queued to start only after `#291` merges. **`#291`** (`win/wv2-6` @ `9c208e45`): every check green, `6` reviews `VERIFIED`, clean merge with trunk; **merging it is the owner's decision**. **`#339`** (`[EXPERIMENT - do not merge] WV2-SHAPE-EXP`): `M2` `VERIFIED` at `f7e2c677` (`verdicts/SHAPE-EXP-M2_f7e2c677.md`), `M3` captures done (`test_runs/anima-case_WV2-SHAPE-EXP/m3_compare.jpg`, `8/8` views, unpublished candidate bake); the owner's judgement and `#337` D1/D2 are pending. Prototype `mac/wv2-look-proto` (never merges) stays at **`R16`** `f8554f33`. This sync updates the §1 banner, [§3.00](#300-việc-kế-tiếp--cập-nhật-2026-11-17) `FOCUS-6` counters header, stage board, and adds a `Done 2026-11-28` list; **no build or test was run for it**; the newest
-> authoritative full measurement section remains
-> **[§1.i](#1i-đo-2026-11-18-tại-46e25d5--lượt-đo-lại-đầy-đủ-sau-đợt-2-trên-windows-11-x64-thẻ-r0)**
-> (`2026-11-18`, `46e25d5`, card `R0`). Work merged after `46e25d5` is indexed by PR number and source
+> authoritative measurement section is
+> **[§1.j](#1j-đo-2026-12-21-tại-283bd659--đo-lại-các-cổng-cargo-và-node-trên-windows-11-x64-thẻ-c4--r1)**
+> (`2026-12-21`, `283bd659`, card `C4`/`R1`: Cargo and Node gates; its "Lượt này không phủ" paragraph lists what
+> it left out). Work merged after `283bd659` is indexed by PR number and source
 > document under §3.00 and has not yet been re-measured into a new `§1.x` table (Rule 8: no unmeasured
 > counts are copied here).
 >
-> Lượt đo mới nhất là **§1.i** ngay dưới (2026-11-18, `46e25d5`: thẻ R0, lượt đo lại đầy đủ trên Windows 11
-> x64, kiểm chéo với CI): đó là số có thẩm quyền, đọc nó trước. §1.h (2026-11-17, `6f14124`), §1.g (2026-11-16, `bb78e63`),
+> Lượt đo mới nhất là **§1.j** ngay dưới (2026-12-21, `283bd659`: thẻ C4 / R1, đo lại các cổng Cargo và Node trên
+> Windows 11 x64, kiểm chéo với CI): đó là số có thẩm quyền, đọc nó trước. §1.i (2026-11-18, `46e25d5`), §1.h (2026-11-17, `6f14124`), §1.g (2026-11-16, `bb78e63`),
 > bảng 2026-07-27 (§1.a–§1.e) và §1.f (2026-10-16) là **lịch sử** của từng thời điểm, không phải
 > trạng thái hôm nay.
 >
@@ -78,6 +79,71 @@ Mỗi hàng ghi **lệnh đã chạy**, **ngày chạy**, **cấu hình**, và *
 - 📋 **Chính sách** — một khoản miễn trừ đã được ghi thành quyết định, không phải một phép đo.
 - 🔧 **Đã ship** — mã/công cụ tồn tại và có test. **Không** đồng nghĩa "đã có số đo".
 - ⏳ **Chưa chạy lại trong gói này** — số gần nhất còn hiệu lực, kèm ngày và lý do không chạy lại.
+
+### 1.j Đo 2026-12-21 tại `283bd659` — đo lại các cổng Cargo và Node trên Windows 11 x64 (thẻ C4 / R1)
+
+> Đây là **số mới nhất có thẩm quyền**; `§1.i` trở thành lịch sử, trừ những cổng mà lượt này không chạy
+> (xem "Lượt này không phủ"). Cột cục bộ là **cùng một commit**
+> `283bd659e68578a3eb2fb96981d74d11bee3308d` trên thân cây `feat/ecological-selection` (sau PR `#347`).
+> Hai nguồn:
+>
+> - **Lượt đo cục bộ trên Windows 11 Pro x64** (`DESKTOP-3EPV830`), `19:48–20:38 ICT`, do agent
+>   `anima-case` ghi (hub `test_runs/anima-case_C4_r1_remeasure.md`): `rustc 1.98.1`, `cargo 1.98.1`,
+>   `clippy 0.1.98`, `cargo-audit 0.22.2`, `cargo-deny 0.20.2`, Node `v22.23.2`, npm `10.9.8`, Python
+>   `3.11.9`; `CARGO_BUILD_JOBS=6`, `ANIMA_USE_GPU=0`, `CARGO_TARGET_DIR` dùng chung và đã ấm (thời gian
+>   chạy không so thẳng được với một lượt build lạnh), ưu tiên below-normal, mỗi lúc một tiến trình
+>   Cargo và một tiến trình Node.
+> - **Kiểm chéo CI**: PR `#357` @ `1903ca47`, run `50792093001` (job Rust `156753951175` trên Windows, job
+>   Frontend `156744599883` trên Linux). CI checkout commit gộp `1bf1a1be` (`1903ca47` vào `283bd659`).
+>   `#357` chỉ đổi lockfile, file tuân thủ giấy phép và `ci.yml`, nên đây **không** phải là CI của đúng
+>   `283bd659`: phụ thuộc đã khác.
+>
+> **Kết quả tổng quan:** format, ba lượt clippy, parity binding, test `desktop` / `default` / worldgen,
+> chính sách target, release build, lint, typecheck, `npm run test`, `build` và `check:docs` đều **xanh**.
+> Ba nhóm cổng **đỏ**:
+>
+> 1. `cargo audit` và `cargo deny check`: 3 advisory của `serde_json 1.0.151` (`RUSTSEC-2026-0649`,
+>    `-0650`, `-0659`). PR sửa: `#357` (nháp, chưa merge khi viết mục này; CI của nó xanh).
+> 2. `check_npm_audit.mjs`: 5 vi phạm chỉ ở phụ thuộc dev (`cross-spawn` ×3, `vite` ×2; `0` trong gói
+>    ship). PR sửa: cũng `#357`.
+> 3. `npm run test:frontend`: 3 test hỏng do harness trên Windows. 2 test ở `checkDocCommands.test.ts`
+>    có PR sửa `#358` (nháp, chưa merge; CI của nó đỏ ở các bước advisory nói trên). Test còn lại,
+>    `incidentDates.test.ts:411` (`EPERM` khi tạo symlink lúc không bật Developer Mode), **chưa có PR sửa**.
+>
+> **Đối chiếu số test với CI:** `desktop` và worldgen trùng từng con số. Tổng mọi dòng `test result:` của
+> job Rust là `1953` = `1767` (`desktop`) + `136` (worldgen) + `50`: `50` là bước `export_bindings` riêng,
+> và các test đó đã nằm trong `1767` nên không cộng thêm khi so. Vitest `tests/**`: CI Linux `867/867`,
+> Windows `864/867` trên cùng tổng số; chênh đúng 3 test harness ở mục 3.
+>
+> **Lượt này không phủ (cục bộ):** ứng dụng desktop (`tauri:dev`); Playwright E2E (`npm run test:e2e`);
+> `check:licenses` / `check:sbom` / `check:sbom-schema` / `check:notice` / `check:flora-footprint`;
+> `cargo-modules`; 6+6 lượt tái lập và checksum fork; vòng `hardening` trong bảng này; `ubuntu-latest`;
+> FPS. CI của `#357` có chạy E2E (`288 passed`), các gate giấy phép/SBOM/NOTICE/flora, `cargo-modules` và
+> job `determinism`, đều xanh, nhưng trên cây phụ thuộc của `#357`. CI không chạy `cargo test` với feature
+> `default`. Số cục bộ Windows gần nhất cho các cổng bỏ qua vẫn ở §1.i.
+
+| Loại | Gate | Lệnh | Cục bộ Windows 11 x64 (`2026-12-21`, `283bd659`) | CI (PR `#357` @ `1903ca47`, run `50792093001`) |
+|---|---|---|---|---|
+| 📏 | Format | `cargo fmt --check` | success (exit 0, `50.59s`) | success |
+| 📏 | Advisory Rust | `cargo audit` · `cargo deny check` | 🔴 **failure (exit 1 cả hai)**: `997` crate, `1667` advisory, `3` lỗ hổng `serde_json 1.0.151`, `6` cảnh báo *yanked* được phép; deny: `advisories FAILED, bans ok, licenses ok, sources ok` | success sau khi `#357` nâng `serde_json`: `997` crate, `1667` advisory, `6` cảnh báo được phép; `advisories ok, bans ok, licenses ok, sources ok` |
+| 📏 | Lint backend | `cargo clippy --all-targets --features desktop -- -D warnings` | success (`32.24s`, `0` cảnh báo) | success |
+| 📏 | Lint worldgen | `cargo clippy -p anima-worldgen --all-targets --features "reader,generate,bake" -- -D warnings` | success (`17.49s`, `0` cảnh báo) | success |
+| 📏 | Tách feature | `cargo clippy --all-targets --no-default-features -- -D warnings` | success (`27.46s`, `0` cảnh báo) | success; bước này còn chạy `cargo tree`: `0` crate bị chặn lọt vào build mặc định |
+| 📏 | Parity binding | `cargo test --lib export_bindings` rồi `git diff --exit-code -- ../src/types/generated` | success — `50 passed; 0 failed; 529 filtered out`, `0` khác biệt | `50 passed`, `529 filtered out`; bước xanh |
+| 📏 | Backend test (`desktop`) | `cargo test --features desktop -- --nocapture` | **1767 passed · 0 failed · 2 ignored**, `195` target (`798.69s`) | **1767 · 0 · 2**, `195` target |
+| 📏 | Backend test (`default`) | `cargo test` | **1740 passed · 0 failed · 2 ignored**, `187` target (`478.35s`) | CI không chạy |
+| 📏📋 | Chính sách target | `check_test_targets.mjs --profile desktop` · `default` | success — `desktop`: `195` target, `4` rỗng và `2` ignored đều có trong allow-list, `8` feature-gated chạy; `default`: `187`, `4`, `2`, `0` | `desktop`: `test targets: 195, empty: 4, ignored: 2, feature-gated running: 8`; không chạy `default` |
+| 📏 | Test worldgen | `cargo test -p anima-worldgen --features "reader,generate,bake" -- --nocapture` | **136 passed · 0 failed · 6 ignored**, `9` target (`226.58s`) | **136 · 0 · 6**, `9` target |
+| 📏📋 | Chính sách target worldgen | `check_test_targets.mjs --profile worldgen-cpu` | success — `9` target, `1` rỗng, `6` ignored, `5` feature-gated chạy | trùng |
+| 📏 | Release build | `cargo build --release --features desktop` | success (`95.48s`) | không có bước này |
+| 📏 | Cài phụ thuộc | `npm ci` (gốc) | success — `288` package | success trên lockfile của `#357` (`291` package) |
+| 📏 | Advisory npm (policy) | `node scripts/check_npm_audit.mjs` | 🔴 **failure (exit 1)**: `5` vi phạm dev, `0` trong gói ship | success trên lockfile đã sửa của `#357`: `0` high, `0` miễn trừ |
+| 📏 | Lint frontend | `npm run lint` · `node scripts/eslint_ratchet.mjs` | **0 error, 0 warning** (baseline `0`) | **0 · 0** (baseline `0`) |
+| 📏 | Typecheck `tests/` | `npm run typecheck:tests` | success (exit 0) | success |
+| 📏 | Test `src/**` | `npm run test` | **14 file · 109 passed** | **14 file · 109 passed** |
+| 📏 | Test `tests/**` | `npm run test:frontend` | 🔴 **failure (exit 1)**: `85 passed \| 2 failed` (`87` file), `864 passed \| 3 failed` (`867` test) | **87 file · 867 passed** (Linux) |
+| 📏 | Build | `npm run build` | success — `852` module (`vite v8.3.5`) | success — `852` module |
+| 📏 | Link, metadata, IPC | `npm run check:docs` | success — `3672` link + `125` anchor / `350` file, `0` gãy; `282` file metadata, `0` lỗi, `12` review quá hạn, `37` hàng chỉ mục đang chờ, `21` control OK; `36` command · `7` event · `0` khác biệt | trùng mọi số (CI chạy các script thành từng bước) |
 
 ### 1.i Đo 2026-11-18 tại `46e25d5` — lượt đo lại đầy đủ sau Đợt 2 trên Windows 11 x64 (thẻ R0)
 
