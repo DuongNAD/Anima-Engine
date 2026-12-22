@@ -11245,9 +11245,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:cargo/serde_json@1.0.151",
+      "bom-ref": "pkg:cargo/serde_json@1.0.157",
       "name": "serde_json",
-      "version": "1.0.151",
+      "version": "1.0.157",
       "description": "A JSON serialization file format",
       "scope": "required",
       "licenses": [
@@ -11255,7 +11255,7 @@
           "expression": "MIT OR Apache-2.0"
         }
       ],
-      "purl": "pkg:cargo/serde_json@1.0.151",
+      "purl": "pkg:cargo/serde_json@1.0.157",
       "externalReferences": [
         {
           "type": "vcs",
@@ -17062,9 +17062,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/rolldown@1.2.16",
+      "bom-ref": "pkg:npm/rolldown@1.2.19",
       "name": "rolldown",
-      "version": "1.2.16",
+      "version": "1.2.19",
       "description": "Fast JavaScript/TypeScript bundler in Rust with Rollup-compatible API.",
       "scope": "required",
       "licenses": [
@@ -17074,7 +17074,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/rolldown@1.2.16",
+      "purl": "pkg:npm/rolldown@1.2.19",
       "externalReferences": [
         {
           "type": "vcs",
@@ -17254,9 +17254,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/vite@8.3.5",
+      "bom-ref": "pkg:npm/vite@8.3.8",
       "name": "vite",
-      "version": "8.3.5",
+      "version": "8.3.8",
       "description": "Native-ESM powered web dev build tool",
       "scope": "required",
       "licenses": [
@@ -17266,7 +17266,7 @@
           }
         }
       ],
-      "purl": "pkg:npm/vite@8.3.5",
+      "purl": "pkg:npm/vite@8.3.8",
       "externalReferences": [
         {
           "type": "vcs",
@@ -17335,7 +17335,7 @@
         "pkg:cargo/rand_chacha@0.3.1",
         "pkg:cargo/rayon@1.12.0",
         "pkg:cargo/serde@1.0.229",
-        "pkg:cargo/serde_json@1.0.151",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/sha2@0.10.9",
         "pkg:cargo/smallvec@1.15.2",
         "pkg:cargo/socket2@0.5.10",
@@ -17352,9 +17352,9 @@
         "pkg:npm/pixi.js@8.19.0",
         "pkg:npm/react-dom@18.3.1",
         "pkg:npm/react@18.3.1",
-        "pkg:npm/rolldown@1.2.16",
+        "pkg:npm/rolldown@1.2.19",
         "pkg:npm/three@0.184.0",
-        "pkg:npm/vite@8.3.5"
+        "pkg:npm/vite@8.3.8"
       ]
     },
     {
@@ -17732,7 +17732,7 @@
         "pkg:cargo/rand@0.10.4",
         "pkg:cargo/regex@1.13.1",
         "pkg:cargo/serde@1.0.229",
-        "pkg:cargo/serde_json@1.0.151",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/spin@0.12.3"
       ]
     },
@@ -17942,7 +17942,7 @@
         "pkg:cargo/cargo-platform@0.1.9",
         "pkg:cargo/semver@1.0.28",
         "pkg:cargo/serde@1.0.229",
-        "pkg:cargo/serde_json@1.0.151",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/thiserror@2.0.19"
       ]
     },
@@ -18173,7 +18173,7 @@
         "pkg:cargo/paste@1.0.15",
         "pkg:cargo/pliron@0.19.0",
         "pkg:cargo/serde@1.0.229",
-        "pkg:cargo/serde_json@1.0.151",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/variadics_please@2.0.0"
       ]
     },
@@ -18198,7 +18198,7 @@
         "pkg:cargo/rand@0.10.4",
         "pkg:cargo/serde@1.0.229",
         "pkg:cargo/serde_bytes@0.11.19",
-        "pkg:cargo/serde_json@1.0.151",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/spin@0.12.3",
         "pkg:cargo/toml@1.1.3+spec-1.1.0",
         "pkg:cargo/web-time@1.1.0"
@@ -18304,7 +18304,7 @@
         "pkg:cargo/log@0.4.35",
         "pkg:cargo/pliron@0.19.0",
         "pkg:cargo/serde@1.0.229",
-        "pkg:cargo/serde_json@1.0.151",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/smallvec@1.15.2",
         "pkg:cargo/thiserror@2.0.19",
         "pkg:cargo/toml@1.1.3+spec-1.1.0"
@@ -18330,7 +18330,7 @@
         "pkg:cargo/log@0.4.35",
         "pkg:cargo/pliron@0.19.0",
         "pkg:cargo/serde@1.0.229",
-        "pkg:cargo/serde_json@1.0.151",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/smallvec@1.15.2",
         "pkg:cargo/thiserror@2.0.19"
       ]
@@ -19387,7 +19387,7 @@
       "dependsOn": [
         "pkg:cargo/jsonptr@0.6.3",
         "pkg:cargo/serde@1.0.229",
-        "pkg:cargo/serde_json@1.0.151",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/thiserror@1.0.69"
       ]
     },
@@ -19395,7 +19395,7 @@
       "ref": "pkg:cargo/jsonptr@0.6.3",
       "dependsOn": [
         "pkg:cargo/serde@1.0.229",
-        "pkg:cargo/serde_json@1.0.151"
+        "pkg:cargo/serde_json@1.0.157"
       ]
     },
     {
@@ -20144,7 +20144,7 @@
         "pkg:cargo/indexmap@1.9.3",
         "pkg:cargo/schemars_derive@0.8.22",
         "pkg:cargo/serde@1.0.229",
-        "pkg:cargo/serde_json@1.0.151",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/url@2.5.9",
         "pkg:cargo/uuid@1.29.3"
       ]
@@ -20234,7 +20234,7 @@
       ]
     },
     {
-      "ref": "pkg:cargo/serde_json@1.0.151",
+      "ref": "pkg:cargo/serde_json@1.0.157",
       "dependsOn": [
         "pkg:cargo/itoa@1.0.18",
         "pkg:cargo/memchr@2.8.3",
@@ -20265,7 +20265,7 @@
         "pkg:cargo/indexmap@1.9.3",
         "pkg:cargo/indexmap@2.14.0",
         "pkg:cargo/serde_core@1.0.229",
-        "pkg:cargo/serde_json@1.0.151",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/serde_with_macros@3.21.0",
         "pkg:cargo/time@0.3.54"
       ]
@@ -20291,7 +20291,7 @@
       "ref": "pkg:cargo/serialize-to-javascript@0.1.2",
       "dependsOn": [
         "pkg:cargo/serde@1.0.229",
-        "pkg:cargo/serde_json@1.0.151",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/serialize-to-javascript-impl@0.1.2"
       ]
     },
@@ -20485,7 +20485,7 @@
         "pkg:cargo/quote@1.0.47",
         "pkg:cargo/semver@1.0.28",
         "pkg:cargo/serde@1.0.229",
-        "pkg:cargo/serde_json@1.0.151",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/sha2@0.10.9",
         "pkg:cargo/syn@2.0.119",
         "pkg:cargo/tauri-utils@2.9.3",
@@ -20516,7 +20516,7 @@
         "pkg:cargo/os_pipe@1.2.3",
         "pkg:cargo/regex@1.13.1",
         "pkg:cargo/serde@1.0.229",
-        "pkg:cargo/serde_json@1.0.151",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/shared_child@1.1.1",
         "pkg:cargo/tauri@2.11.5",
         "pkg:cargo/thiserror@2.0.19",
@@ -20549,7 +20549,7 @@
         "pkg:cargo/http@1.4.2",
         "pkg:cargo/raw-window-handle@0.6.2",
         "pkg:cargo/serde@1.0.229",
-        "pkg:cargo/serde_json@1.0.151",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/tauri-utils@2.9.3",
         "pkg:cargo/thiserror@2.0.19",
         "pkg:cargo/url@2.5.9",
@@ -20581,7 +20581,7 @@
         "pkg:cargo/semver@1.0.28",
         "pkg:cargo/serde-untagged@0.1.9",
         "pkg:cargo/serde@1.0.229",
-        "pkg:cargo/serde_json@1.0.151",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/serde_with@3.21.0",
         "pkg:cargo/thiserror@2.0.19",
         "pkg:cargo/toml@1.1.3+spec-1.1.0",
@@ -20611,7 +20611,7 @@
         "pkg:cargo/plist@1.10.0",
         "pkg:cargo/raw-window-handle@0.6.2",
         "pkg:cargo/serde@1.0.229",
-        "pkg:cargo/serde_json@1.0.151",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/serde_repr@0.1.21",
         "pkg:cargo/serialize-to-javascript@0.1.2",
         "pkg:cargo/tauri-macros@2.6.3",
@@ -20643,7 +20643,7 @@
       "dependsOn": [
         "pkg:cargo/hashbrown@0.13.2",
         "pkg:cargo/serde@1.0.229",
-        "pkg:cargo/serde_json@1.0.151"
+        "pkg:cargo/serde_json@1.0.157"
       ]
     },
     {
@@ -20929,7 +20929,7 @@
         "pkg:cargo/rustls-pki-types@1.15.1",
         "pkg:cargo/rustls@0.23.46",
         "pkg:cargo/serde@1.0.229",
-        "pkg:cargo/serde_json@1.0.151",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/url@2.5.9",
         "pkg:cargo/webpki-roots@0.26.11"
       ]
@@ -21677,7 +21677,7 @@
       ]
     },
     {
-      "ref": "pkg:npm/rolldown@1.2.16",
+      "ref": "pkg:npm/rolldown@1.2.19",
       "dependsOn": []
     },
     {
@@ -21705,7 +21705,7 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:npm/vite@8.3.5",
+      "ref": "pkg:npm/vite@8.3.8",
       "dependsOn": []
     },
     {
@@ -21713,5 +21713,5 @@
       "dependsOn": []
     }
   ],
-  "serialNumber": "urn:uuid:61ffd41f-01b1-5e1f-b74e-c3296691e11d"
+  "serialNumber": "urn:uuid:4b360129-7af9-512d-811c-9e677f21b26e"
 }
