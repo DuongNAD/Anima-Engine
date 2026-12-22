@@ -484,24 +484,36 @@ describe('FE-MEM-2: pooled per-tick pose builder and ping-pong snapshot buffer',
     v8.setFlagsFromString('--expose_gc');
     const gc = vm.runInNewContext('gc') as () => void;
 
+    // Retained growth, measured over five consecutive 60-tick windows. One window alone is not a
+    // measurement: V8 compiles and collects on its own schedule, so the first window read anywhere
+    // from -2 MB to +140 KB with nothing retained by the code under test. A real per-tick leak
+    // raises every window, so it raises the median; a one-off engine allocation or collection does not.
+    const RETAINED_WINDOWS = 5;
+    const retainedDeltas: number[] = [];
     let allViewsSame = true;
-    gc();
-    const pooledRetainedBefore = process.memoryUsage().heapUsed;
-    for (let t = 16; t <= 75; t++) {
-      advancePayloadInPlace(payload, 100 + t);
-      buffer.push(payload, t * 33, 1200, terrainSampler, CREATURE_BODY_SCALE);
-      const v = buffer.sample(t * 33 - 16.5, 1200, terrainSampler);
-      if (v !== warmView || v.agentCount !== 1000 || v.totalSegments !== 3000) {
-        allViewsSame = false;
+    let t = 16;
+    for (let w = 0; w < RETAINED_WINDOWS; w++) {
+      gc();
+      const retainedBefore = process.memoryUsage().heapUsed;
+      for (const windowEnd = t + 60; t < windowEnd; t++) {
+        advancePayloadInPlace(payload, 100 + t);
+        buffer.push(payload, t * 33, 1200, terrainSampler, CREATURE_BODY_SCALE);
+        const v = buffer.sample(t * 33 - 16.5, 1200, terrainSampler);
+        if (v !== warmView || v.agentCount !== 1000 || v.totalSegments !== 3000) {
+          allViewsSame = false;
+        }
       }
+      gc();
+      retainedDeltas.push(process.memoryUsage().heapUsed - retainedBefore);
     }
-    gc();
-    const pooledRetainedDelta = process.memoryUsage().heapUsed - pooledRetainedBefore;
+    const pooledRetainedDelta = [...retainedDeltas].sort((a, b) => a - b)[
+      Math.floor(RETAINED_WINDOWS / 2)
+    ];
 
     // Single-burst allocation rate (4 ticks fit inside young-gen nursery before scavenge)
     gc();
     const pooledBurstBefore = process.memoryUsage().heapUsed;
-    for (let t = 76; t < 80; t++) {
+    for (const burstEnd = t + 4; t < burstEnd; t++) {
       advancePayloadInPlace(payload, 100 + t);
       buffer.push(payload, t * 33, 1200, terrainSampler, CREATURE_BODY_SCALE);
       buffer.sample(t * 33 - 16.5, 1200, terrainSampler);
@@ -525,7 +537,10 @@ describe('FE-MEM-2: pooled per-tick pose builder and ping-pong snapshot buffer',
     }
 
     // Zero retained heap growth over 60 moving ticks (post-GC), and drastically lower churn vs unpooled
-    expect(pooledRetainedDelta).toBeLessThan(64 * 1024);
+    expect(
+      pooledRetainedDelta,
+      `median of the retained bytes per window: ${retainedDeltas.join(', ')}`,
+    ).toBeLessThan(64 * 1024);
     expect(unpooledBurstDelta).toBeGreaterThan(10 * 1024 * 1024);
     expect(pooledBurstDelta).toBeLessThan(unpooledBurstDelta * 0.2);
 
