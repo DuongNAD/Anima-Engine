@@ -74,10 +74,9 @@ jobs:
     # Windows on purpose: this is the platform the project is developed and released on, and
     # src-tauri/.cargo/config.toml carries x86_64-pc-windows-msvc rustflags.
     runs-on: windows-latest
-    # 120, not 90: the R1c dependency graph (burn 0.22, cubecl, wgpu 30) takes a cold Windows build
-    # of `cargo test` to ~53 minutes. At 90 the first run after the lockfile change spent its last
-    # 21 minutes saving a multi-gigabyte target directory and was cancelled with every gate green.
-    timeout-minutes: 120
+    # 180, not 120: a cold Windows build after a lockfile change reached the job limit at 2 hours
+    # on #357 (run 50741757602) with every gate green, and saving the cache adds time after that.
+    timeout-minutes: 180
     defaults:
       run:
         working-directory: src-tauri
