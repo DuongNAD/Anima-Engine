@@ -30,6 +30,231 @@ Quy tắc ghi:
 
 <!-- ghi mục mới ngay dưới đây -->
 
+### F-100 — `phase5_gemini_websession.rs` mở `127.0.0.1:0` ngoài mọi feature gate, và một test treo khi `ANIMA_DETERMINISTIC=1`
+- **Ngày:** 2026-12-20
+- **Loại:** SMELL
+- **Vị trí:**
+  - `src-tauri/tests/phase5_gemini_websession.rs:8-13`: `client_responding_with` binds a loopback `TcpListener` and blocks on `listener.accept()` in a server thread; used by three tests, the last being `ambiguous_remote_choice_uses_the_deterministic_fallback`, which ends in `server.join()`.
+  - `src-tauri/src/evolution/meta_ai.rs:264-269` (`GeminiWebSessionClient::generate_event`): when `DeterministicMode::from_env()` disallows external AI it returns the `MockMetaAiClient` answer without connecting, so `accept()` never returns.
+  - `src-tauri/Cargo.toml:187-220`: the target has no `[[test]] required-features` entry, while the other five test files that call `TcpListener::bind` are gated on `networking`.
+  - `src-tauri/tests/phase5_gemini_websession.rs:147` (`test_gemini_websession_client_env_endpoint`): sets and removes the process-global `GEMINI_WEBSESSION_ENDPOINT` without synchronization; `test_gemini_websession_client_configuration_and_logging` reads it through `new()` in parallel but does not assert on the endpoint.
+- **Phát hiện bởi:** tay (audit on trunk `283bd659`, hub `anima-case_AN2_repro.md` §3)
+- **Triệu chứng:** By static reading, the suite run with `ANIMA_DETERMINISTIC=1` hangs at `server.join()`, and `just test` (`justfile`, `cargo test --release` under default features) needs loopback `bind()`, so it would fail where the sandbox denies it. Neither run was performed here.
+- **Tái hiện:** `ANIMA_DETERMINISTIC=1 cargo test --manifest-path src-tauri/Cargo.toml --test phase5_gemini_websession ambiguous_remote_choice_uses_the_deterministic_fallback` (expected to hang; chưa chạy, cần Rust)
+- **Test khoá lại:** chưa có
+- **Trạng thái:** OPEN
+
+### F-099 — `locomotion.rs::steering_drive_system` cũng tìm mục tiêu gần nhất trên toàn bản đồ, ngoài phần não đã ghi ở F-076
+- **Ngày:** 2026-12-21
+- **Loại:** SMELL
+- **Vị trí:**
+  - `src-tauri/src/core/locomotion.rs:95-106`: `find_nearest_point` scans every candidate with `min_dist_sq = f32::MAX` and no range cap; `steering_drive_system` (`:190`) applies it to the lake, prey and food caches. With grass steering on, `select_prey_grass_target` (`:108-169`) still falls back to the global nearest food (`:168`).
+  - `src-tauri/src/ai/model.rs:801-834` and `:1180-1213`: two more unbounded brain target-vector loops that F-076 (which cites `agent_systems.rs` `sensory_system`) does not name.
+- **Phát hiện bởi:** tay (audit on trunk `283bd659`, hub `anima-case_AN13_biology_findings_options.md` §3)
+- **Triệu chứng:** Foraging, hunting and thirst steering have unlimited perception. The committed SEL2-P2 and E3b preregistrations set `live.evolved_brains = 0.0`, and their steering goes through this system, so their results assume map-wide target knowledge. Adding a bound unconditionally would change those trajectories.
+- **Tái hiện:** Static audit: `grep -n "f32::MAX" src-tauri/src/core/locomotion.rs src-tauri/src/ai/model.rs`
+- **Test khoá lại:** chưa có
+- **Trạng thái:** OPEN
+
+### F-098 — Cổng `check:e3b` và `check:sel2p2` có trong `package.json` nhưng không được nối vào CI
+- **Ngày:** 2026-12-21
+- **Loại:** TEST-GAP
+- **Vị trí:**
+  - `package.json:34-35`: declares `check:e3b` and `check:sel2p2`; `.github/pull_request_template.md:12` lists them next to `check:e2` / `check:e3`.
+  - `.github/workflows/ci.yml:363,367`: runs only `check:e2` and `check:e3`.
+- **Phát hiện bởi:** tay (audit on trunk `283bd659`, hub `anima-case_N3_unwired_gates.md`)
+- **Triệu chứng:** The committed E3b (192 runs) and SEL2-P2 (144 runs) confirmation artifacts can drift or be corrupted without CI noticing. Both verifiers and their `--self-test` pass today (checked on macOS; 11 and 63 `self-test ok` controls). Both call `git cat-file` / `git show` on historical refs, so wiring them needs enough git history in the CI checkout.
+- **Tái hiện:** `git grep -nE "check:e3b|check:sel2p2|verify_e3b|verify_sel2p2" -- .github/workflows` (no match, exit 1); `npm run check:e3b && npm run check:sel2p2` (exit 0)
+- **Test khoá lại:** `scripts/verify_e3b_artifacts.mjs --self-test`, `scripts/verify_sel2p2_artifacts.mjs --self-test` (controls exist; the gap is that CI does not run them)
+- **Trạng thái:** OPEN
+
+### F-097 — `release-build.yml` trên trunk không chạy theo tag `v*`, không kiểm version và không sinh `SHA256SUMS.txt`; PR #291 từng đóng gói macOS thiếu tile World v2
+- **Ngày:** 2026-12-21
+- **Loại:** SMELL
+- **Vị trí:**
+  - `.github/workflows/release-build.yml:8-12`: triggers are `workflow_dispatch` and `pull_request` on the workflow file itself only.
+  - `.github/workflows/release-build.yml:22-124`: neither build job checks version parity or generates `SHA256SUMS.txt`.
+  - Unmerged PR #291, old head `9c208e45`: `build-macos` relied on `beforeBundleCommand` to fetch the tiles, which runs after `vite build`.
+- **Phát hiện bởi:** tay (audit on trunk `283bd659`, hub `anima-case_A5_rel09_rc_prep.md` §1.2 and `anima-case_R2_rel09_workflow.md`)
+- **Triệu chứng:** On trunk, pushing a release tag builds nothing and installers ship without checksums (missing release plumbing, not a proven defect). The PR #291 packaging fault is visible in job logs: the `.dmg` was 43,713,097 B at `9c208e45` (run `46011422941`, job `140547619366`) and 236,285,410 B at `1bd1a43e` (run `50755349968`, job `156621516111`). Trunk itself does not fetch World v2 tiles at all.
+- **Tái hiện:** `cat .github/workflows/release-build.yml`; `gh api repos/DuongNAD/Anima-Engine/actions/jobs/140547619366/logs | grep "\.dmg"`
+- **Test khoá lại:** chưa có
+- **Trạng thái:** OPEN (sửa phần tile ở PR #291 @ `1bd1a43e`, chưa merge; tag trigger, `verify-version` and `SHA256SUMS.txt` are on branch `win/rel09-workflow` @ `e089c0c3`, which had no PR when the draft was written)
+
+### F-096 — `check_sbom.patch` ghim dòng `"version": "0.1.0",`, nên bump version làm gãy self-test của `gate_controls.mjs`
+- **Ngày:** 2026-12-21
+- **Loại:** BUG
+- **Vị trí:**
+  - `scripts/paper/gate_faults/check_sbom.patch:11`: trailing context line is the application version.
+  - `scripts/gen_sbom.mjs:157,168`: copies `package.json` version into `sbom.cdx.json`.
+  - `scripts/paper/gate_controls.mjs:2389`: `runSelfTest()` runs `git apply --check` for each registered patch; `tests/frontend/gateControls.test.ts:435` calls it in Vitest.
+- **Phát hiện bởi:** tay (audit on trunk `283bd659`, hub `anima-case_A5_rel09_rc_prep.md` §1.1 and `anima-case_R2_rel09_workflow.md` §2)
+- **Triệu chứng:** Any version bump that regenerates `sbom.cdx.json` makes `check_sbom.patch` stop applying, which fails the `Frontend` suite. Reproduced on a scratch copy of `sbom.cdx.json`: the patch applies at `0.1.0` and fails with `error: patch failed: sbom.cdx.json:6` after changing the version to `0.9.0-rc.1`. It is the only one of the 55 files in `gate_faults/` containing `0.1.0`.
+- **Tái hiện:** `d=$(mktemp -d) && cp sbom.cdx.json "$d" && sed -i.bak 's/"version": "0.1.0",/"version": "0.9.0-rc.1",/' "$d/sbom.cdx.json" && p="$PWD/scripts/paper/gate_faults/check_sbom.patch" && (cd "$d" && git init -q && git apply --check "$p")`
+- **Test khoá lại:** `tests/frontend/gateControls.test.ts:435` (existing; goes red on the bump)
+- **Trạng thái:** OPEN
+
+### F-095 — `InterventionKind::RemovePredators` despawn predator mà không tăng `VitalStatistics::total_deaths`
+- **Ngày:** 2026-12-21
+- **Loại:** SMELL
+- **Vị trí:**
+  - `src-tauri/src/core/live_experiment.rs:1251-1279`: queues `ReclaimAndDespawnAgentCommand` for the culled predators and records a ledger entry only.
+  - `src-tauri/src/core/agent_systems.rs:135-191`: the command records the death in `LiveLineage` and reclaims energy, but never touches `VitalStatistics`; `total_deaths` is otherwise incremented through `mortality_system` (`src-tauri/src/core/mortality.rs:128,166`).
+- **Phát hiện bởi:** tay (audit on trunk `283bd659`, hub `anima-case_AN21_lineage_export_design.md` §1.2)
+- **Triệu chứng:** Culled predators leave `live.agent_count` and are dead in the lineage, but are absent from `live.deaths` and the lifespan totals, so founders + births − deaths no longer equals the population. Found by reading; no run was made.
+- **Tái hiện:** Static audit; a dynamic check needs a predator-removal manifest run (chưa chạy, cần Rust)
+- **Test khoá lại:** chưa có
+- **Trạng thái:** OPEN
+
+### F-094 — `LiveLineage::compact()` cắt cả cá thể chết không con và gộp chuỗi một con, nên lineage live không đủ cho phương trình Price hay cây phả hệ đầy đủ
+- **Ngày:** 2026-12-21
+- **Loại:** SMELL
+- **Vị trí:**
+  - `src-tauri/src/core/live_lineage.rs:86,375-381,467-481`: `FIRST_COMPACTION_AT = 4_096`; `set_tick` compacts once `node_count` reaches the threshold. No manifest key disables it (`set_compaction_floor` only changes the threshold, from code).
+  - `src-tauri/src/evolution/lineage.rs:446` and `src-tauri/src/evolution/simplify.rs:12-24`: compaction prunes every node with no living descendant and splices unary paths; spliced genotypes are gone.
+- **Phát hiện bởi:** tay (audit on trunk `283bd659`, hub `anima-case_AN21_lineage_export_design.md` §1.3; extends F-066)
+- **Triệu chứng:** After compaction, ancestors with no surviving offspring are no longer in the store, so selection statistics computed from it are conditioned on success. SEL2-P2 ran with `live.lineage_tracking = 0`, so it was not affected. Its population size shows the threshold would be crossed with tracking on: 100 founders + `births_sum` is 8,089 at most, and above 4,096 in 141 of 144 runs (`confirmation/effects.json`).
+- **Tái hiện:** Static audit of the lines above; `src-tauri/tests/live_lineage_tests.rs` forces compaction with `set_compaction_floor(30)` (chưa chạy, cần Rust)
+- **Test khoá lại:** chưa có
+- **Trạng thái:** OPEN
+
+### F-093 — `run_live_drift_pair` dựng lại drift adapter ở mỗi cửa sổ reset, nên contrast mức `H1`/`H3` không đo hiệu ứng tích luỹ và lineage của các cửa sổ trước bị bỏ
+- **Ngày:** 2026-12-21
+- **Loại:** SMELL
+- **Vị trí:**
+  - `src-tauri/src/core/live_experiment.rs:3968-4103`: for each window `w > 0` a new `drf_adapter` is built from a snapshot of the selected arm; only the drift RNG and diagnostics are carried over, and `last_drift_adapter` keeps only the latest adapter.
+  - `artifacts/experiments/sel2-p2/RESULT.md:31,41`: describes `H3` as pure mutational transmission bias.
+- **Phát hiện bởi:** dataflow (audit on trunk `283bd659`, hub `anima-case_AN11_price_sel2p2.md`, `anima-case_AN19_mutation_bias_recheck.md`, `anima-case_AN21_lineage_export_design.md`)
+- **Triệu chứng:** `scarce_drift` restarts from `selected` every 2,000 ticks and so inherits its cumulative change. Recomputed here from `confirmation/series.csv` over 48 seeds: the mean level difference `selected − scarce_drift` over `(20k, 200k]` is `-0.006880` mass units, whereas the summed within-window `selected − drift` differences are `-1.091323` (SD over seeds `0.302582`; 48/48 negative); `selected` itself moved `-0.370518` from the founder's 2.5. So `H1` as a level ratio does not measure cumulative selection, and `H3` mixes mutation bias with inherited selection. Per-adapter state (lineage, observers) from earlier windows is also dropped.
+- **Tái hiện:** `python3 -c 'import csv,collections as c,statistics as s; m=c.defaultdict(dict); [m[(r["seed"],r["arm"])].update({int(r["tick"]):float(r["live.trait_mass_mean"])}) for r in csv.DictReader(open("artifacts/experiments/sel2-p2/confirmation/series.csv"))]; print(s.mean(sum(m[(x,"selected")][t]-m[(x,"scarce_drift")][t] for t in range(2000,200001,2000)) for x in {k[0] for k in m}))'` (prints about `-1.0913`)
+- **Test khoá lại:** chưa có
+- **Trạng thái:** OPEN
+
+### F-092 — Đột biến hình thái làm khối lượng cơ thể trôi lên một chiều (tường xoá `nodes.len() > 2`, thêm/xoá node không đối xứng, kẹp dưới của mass)
+- **Ngày:** 2026-12-21
+- **Loại:** SMELL
+- **Vị trí:**
+  - `src-tauri/src/evolution/mutation.rs:161-164` operator 3 (add node): the parent is drawn from all nodes. `:209-231` operator 4 (remove node): gated on `genotype.nodes.len() > 2` and removes only a leaf.
+  - `src-tauri/src/evolution/mutation.rs:117,173` operators 1 and 3: `(mass + gen_range(-0.5..0.5)).clamp(0.05, 10.0)`.
+  - `src-tauri/src/core/live_experiment.rs:3046-3064`: founder genotypes `[1.5, 1.0]` and `[1.5, 1.0, 0.8]`.
+- **Phát hiện bởi:** dataflow (audit on trunk `283bd659`, hub `anima-case_AN19_mutation_bias_recheck.md` and `anima-case_AN20_mutation_wall_options.md`)
+- **Triệu chứng:** Mutation alone is not mass-neutral. (1) At 2 nodes removal is blocked, so the expected mass change per applied mutation is `+1.25/3` (`+1/48` per birth at rate 0.05). (2) At the 3-node founder, adding copies a mean node (1.1) while removal takes the leaf (0.8): `+0.075` per mutation. (3) Below mass 0.55 the lower clamp biases upward, up to `+0.125` per hit. These follow from the code. Measured here from SEL2-P2 `series.csv` (48 seeds), the drift arm gains `+0.720804` mass summed within its windows (SD over seeds `0.204430`; 48/48 positive), 66% of the size of the selection sum in F-093; that sum includes drift as well as mutation.
+- **Tái hiện:** Static derivation from `mutation.rs`; the measured sum is `drift[t] − selected[t − 2000]` over the 100 windows of `confirmation/series.csv` (founder 2.5 at t = 0)
+- **Test khoá lại:** chưa có
+- **Trạng thái:** OPEN
+
+### F-091 — `BranchSeedStrategy::DerivedStream` / `ExplicitSeed` ở nhánh con không đổi RNG mà live adapter dùng
+- **Ngày:** 2026-12-21
+- **Loại:** SMELL
+- **Vị trí:**
+  - `src-tauri/src/core/branch_tree.rs:783-793,841`: a new runner `StdRng` is seeded for the child and passed to `model.step`.
+  - `src-tauri/src/core/live_experiment.rs:2543-2549`: `LiveExperimentAdapter::step` takes `_rng` and never reads it.
+  - `src-tauri/src/core/reference_world.rs:263` and `src-tauri/src/core/evolution_pathway.rs:736,764`: the AE3 `ReferencePopulation` keeps its own RNG, which a child seed does not replace.
+- **Phát hiện bởi:** tay (audit on trunk `283bd659`, hub `anima-case_DR1R_replay_c_design_rev.md` §6.1 and `anima-case_AN1_replay1_prep.md`)
+- **Triệu chứng:** A live child node records a new `resolved_seed` but, by reading, runs on the RNG state restored from the parent, so it would match an `InheritStream` sibling. The live branch-tree test found (`src-tauri/tests/world_source_tests.rs`) uses `ExplicitSeed` on the root and `InheritStream` on the child, so it cannot see this. `src-tauri/src/bin/anima-lab.rs` runs live branch trees.
+- **Tái hiện:** Static audit; a dynamic check needs two live siblings with different seed strategies (chưa chạy, cần Rust)
+- **Test khoá lại:** chưa có
+- **Trạng thái:** OPEN
+
+### F-090 — `RunProvenance::new` cắt `ANIMA_BUILD_ID` theo `'-'`, nên `commit_hash` sai
+- **Ngày:** 2026-12-21
+- **Loại:** SMELL
+- **Vị trí:**
+  - `src-tauri/src/core/telemetry_export.rs:669-670`: `b_id.split('-').next()`.
+  - `src-tauri/build.rs:15-37`: the id is `{version}+{revision}.src-{hex}.cfg-{hex}`, or `{version}+{suffix}` when set explicitly.
+- **Phát hiện bởi:** tay (audit on trunk `283bd659`, hub `anima-case_A5_rel09_rc_prep.md` §1.1)
+- **Triệu chứng:** From these two snippets, today's `commit_hash` is `0.1.0+<revision>.src` instead of the revision, and with a pre-release version such as `0.9.0-rc.1` it would be `0.9.0`, losing the revision. Not observed in a run here.
+- **Tái hiện:** Static audit; PR #361 adds `src-tauri/tests/run_provenance_commit_hash_tests.rs` (chưa chạy ở đây; PR #361 CI is red at `npm audit` and `cargo audit`)
+- **Test khoá lại:** chưa có trên trunk (nằm trong PR #361)
+- **Trạng thái:** OPEN (sửa ở PR #361 @ `a3ec7278`, chưa merge)
+
+### F-089 — `cargo audit` / `cargo deny check` đỏ trên trunk vì 3 advisory của `serde_json 1.0.151`
+- **Ngày:** 2026-12-21
+- **Loại:** BUG
+- **Vị trí:**
+  - `src-tauri/Cargo.lock:7531-7532`: `serde_json` `1.0.151`.
+  - `.github/workflows/ci.yml:80,139,154`: `cargo audit` and `cargo deny check` in the `Rust (src-tauri)` job, `timeout-minutes: 120`.
+- **Phát hiện bởi:** tay (CI log; hub `anima-case_SERDE-JSON-1221_report.md`)
+- **Triệu chứng:** `RUSTSEC-2026-0649`, `-0650` (patched `>=1.0.157`) and `-0659` (patched `>=1.0.156`), dated 2026-12-06, fail both steps (run `50698671692`, job `156442360653`). After the bump, the cold-lockfile job `156667252725` (run `50741757602`, attempt 2) was cancelled after 2 hours at "Install root dependencies"; PR #357 raises the limit to 180.
+- **Tái hiện:** `gh api repos/DuongNAD/Anima-Engine/actions/jobs/156442360653/logs | grep -E "RUSTSEC|advisories FAILED"`
+- **Test khoá lại:** `cargo audit`, `cargo deny check` (CI)
+- **Trạng thái:** OPEN (sửa ở PR #357 @ `1903ca47`, chưa merge; its CI is green)
+
+### F-088 — `npm audit` gate đỏ trên trunk vì 4 advisory dev-only của `cross-spawn 7.0.6` và `vite 8.3.5`
+- **Ngày:** 2026-12-21
+- **Loại:** BUG
+- **Vị trí:**
+  - `package-lock.json:2316-2317` (`cross-spawn` `7.0.6`), `package-lock.json:4346-4347` and `tests/package-lock.json:1716-1717` (`vite` `8.3.5`).
+  - `scripts/npm_audit_policy.mjs:24` (`DEV_ONLY_EXEMPTIONS` is empty), run by `.github/workflows/ci.yml:338`.
+  - `licensing/bundle-closure.json` records the injected `vite` / `rolldown` versions, so a lockfile bump also needs the compliance files regenerated.
+- **Phát hiện bởi:** tay (CI log; hub `anima-case_NPM-AUDIT-1221_blocked.md` and `anima-case_NPM-AUDIT-1221_report.md`)
+- **Triệu chứng:** `npm audit gate: 5 violation(s)`: `GHSA-ghv9-86vm-4v8m`, `GHSA-m6qr-m48x-3xhh`, `GHSA-w3gc-668g-rf8f` (root), `GHSA-p4f5-76q4-ffq7` (root and tests). Seen in the `Frontend` jobs of PR #349 (job `156287245890`) and PR #354 (job `156288633618`).
+- **Tái hiện:** `node scripts/check_npm_audit.mjs` (needs the registry); the log: `gh api repos/DuongNAD/Anima-Engine/actions/jobs/156287245890/logs | grep GHSA`
+- **Test khoá lại:** `scripts/check_npm_audit.mjs` (CI)
+- **Trạng thái:** OPEN (sửa ở PR #355 @ `765ad35a` and PR #357 @ `1903ca47`, which carries it; chưa merge)
+
+### F-087 — Ba lỗi harness frontend chỉ xảy ra trên Windows: `bash` của WSL, `symlinkSync` thiếu quyền, junction trên exFAT
+- **Ngày:** 2026-12-21
+- **Loại:** BUG
+- **Vị trí:**
+  - `scripts/check_doc_commands.mjs:169`: `spawnSync('bash', ...)`; `tests/frontend/checkDocCommands.test.ts:44` (`rmSync` without retries) and `:281,303` (`PATH` joined with `:`).
+  - `tests/frontend/incidentDates.test.ts:411`: unconditional file `symlinkSync`.
+  - `tests/package.json:26`: `"anima-engine-frontend": "file:.."`.
+- **Phát hiện bởi:** tay (hub `anima-case_A3_win_harness.md`, which holds the verbatim errors; Windows host, repo on an exFAT drive)
+- **Triệu chứng:** On that host: `checkDocCommands.test.ts` fails 2 tests in 3/3 runs (`EBUSY` hiding an assertion failure caused by WSL `bash.exe`), `incidentDates.test.ts` fails 1 with `EPERM` on the symlink, and `npm ci --prefix tests` exits `-4068` (`EISDIR`). The code paths were checked here; the failures were not re-run (macOS).
+- **Tái hiện:** On unprivileged Windows with the repo on exFAT: `npm ci --prefix tests`; `npm run test:frontend`
+- **Test khoá lại:** `tests/frontend/checkDocCommands.test.ts`, `tests/frontend/incidentDates.test.ts`
+- **Trạng thái:** OPEN (phần `checkDocCommands` sửa ở PR #358 @ `fd6d2e30`, chưa merge, CI của PR đang đỏ; hai lỗi còn lại chưa có PR)
+
+### F-086 — Build không có feature `networking` để thread `sup::NET` thoát ngay, làm `thread_lifecycle_tests` chập chờn (`left: 4, right: 5`)
+- **Ngày:** 2026-12-21
+- **Loại:** BUG
+- **Vị trí:**
+  - `src-tauri/src/core/simulation_loop.rs:2675-2719`: the `net` thread takes its `ExitToken`, and under `not(feature = "networking")` the async block returns at once with no wait on `running`.
+  - `src-tauri/tests/thread_lifecycle_tests.rs:100-116`: asserts `supervisor.live().len() == EXPECTED.len()`.
+  - `.github/workflows/hardening.yml:80,88`: the `determinism` job runs `cargo test --release` with default features (`ci.yml:216` uses `--features desktop`).
+- **Phát hiện bởi:** determinism (CI logs; hub `anima-case_A2_thread_lifecycle_logs.md` and `anima-case_C2_net_thread_fix.md`)
+- **Triệu chứng:** `"net"` can leave `supervisor.live()` while the engine is running. Three Ubuntu `determinism` jobs panic at `thread_lifecycle_tests.rs:104` with `left: 4, right: 5`: `139851249682` (cycle 2), `140123030072` (cycle 2), `140780395282` (cycle 7).
+- **Tái hiện:** `gh api repos/DuongNAD/Anima-Engine/actions/jobs/139851249682/logs | grep -A3 "did not register"`; locally (intermittent, chưa chạy ở đây): `cargo test --manifest-path src-tauri/Cargo.toml --release --test thread_lifecycle_tests`
+- **Test khoá lại:** `thread_lifecycle_tests::repeated_start_stop_cycles_leave_nothing_behind`; PR #360 adds `thread_lifecycle_diag_tests::diag_all_registered_threads_stay_live_until_stop`
+- **Trạng thái:** OPEN (sửa ở PR #360 @ `7b612cc3`, chưa merge; CI của PR chưa xanh)
+
+### F-085 — DOM telemetry ở trang chính không giới hạn, `worldGen` worker chạy trùng, và shadow render target `2048x2048` không được dispose
+- **Ngày:** 2026-11-27
+- **Loại:** BUG
+- **Vị trí:**
+  - `src/App.tsx:35,769`: the card list is now sliced to `MAX_TELEMETRY_AGENTS = 5`.
+  - `src/components/Landscape/utils/worldCache.ts:37,196`: `loadOrGenerateWorld` now de-duplicates concurrent calls with `inFlight`.
+  - `src/components/Landscape/WorldSky.tsx:75` and `src/components/Landscape/WorldShowcase.tsx:119`: shadow targets are now disposed.
+- **Phát hiện bởi:** tay (`FE-MEM-1` audit; hub `verdicts/FE-MEM-1_4a7fd77a.md`)
+- **Triệu chứng:** Before the fix the landing page rendered every agent although the heading says the first 5, concurrent world loads spawned duplicate workers, and switching shadows off or unmounting kept the shadow targets allocated.
+- **Tái hiện:** `npx vitest run --root tests feMem1` (3 files, 5 tests pass at `283bd659`; the pre-fix failure was not re-run here)
+- **Test khoá lại:** `tests/frontend/feMem1AppAgentCap.test.tsx`, `tests/frontend/feMem1WorldCacheDedup.test.ts`, `tests/frontend/feMem1ShadowDisposal.test.tsx`
+- **Trạng thái:** FIXED (PR #345, merge `9cd872cf`)
+
+### F-084 — Genesis của `SimulationEngine::start` ghim `if i < 7`, nên 1.000 founder ra 7 prey / 993 predator
+- **Ngày:** 2026-11-27
+- **Loại:** BUG
+- **Vị trí:**
+  - `src-tauri/src/core/simulation_loop.rs:1789`: now `if founding.is_prey(i)`.
+  - `src-tauri/src/core/resources.rs:1458`: `FoundingPlan::is_prey` defines the 70/30 split.
+- **Phát hiện bởi:** tay (`FOUNDING-PREY` audit; hub `verdicts/FOUNDING-PREY_114c554c.md`)
+- **Triệu chứng:** With a non-default `ANIMA_FOUNDING_POPULATION` only founders `0..7` were prey. The 7 / 993 failure without the fix is quoted from the hub verdict; not re-run here.
+- **Tái hiện:** `cargo test --manifest-path src-tauri/Cargo.toml --features desktop --test founding_prey_tests` (chưa chạy ở đây)
+- **Test khoá lại:** `founding_prey_tests::{founding_1000_agents_matches_founding_plan_split, default_10_founder_genesis_keeps_species_per_index_and_checksum}`
+- **Trạng thái:** FIXED (PR #346, merge `d490cbfe`)
+
+### F-083 — Đóng cửa sổ desktop cuối cùng không dừng `SimulationEngine`
+- **Ngày:** 2026-11-27
+- **Loại:** BUG
+- **Vị trí:**
+  - `src-tauri/src/lib.rs:211,237`: `handle_run_event` now stops the engine on the last window's `CloseRequested` / `Destroyed` as well as on `ExitRequested`, through `shutdown_engine_for_exit`.
+- **Phát hiện bởi:** tay (`APP-EXIT` audit; hub `verdicts/APP-EXIT_53b4e9f4.md` and `verdicts/APP-EXIT_cd35981c.md`)
+- **Triệu chứng:** Before the fix only `ExitRequested` called `engine.stop()`, so worker threads stayed alive while the window was torn down. The pre-fix test failure is quoted from the hub verdict; not re-run here.
+- **Tái hiện:** `cargo test --manifest-path src-tauri/Cargo.toml --features desktop --test app_exit_tests` (chưa chạy ở đây)
+- **Test khoá lại:** `app_exit_tests::closing_the_last_window_stops_the_simulation_engine_on_close_requested`
+- **Trạng thái:** FIXED (PR #344, merge `b93cff07`)
+
 ### F-082 — Shared `BrainModel::forward` hot path performs ~74 heap allocations/tick across `ai/model.rs:349-354`
 - **Ngày:** 2026-11-25
 - **Loại:** BUG
