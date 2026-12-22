@@ -14,6 +14,14 @@
 
 ---
 
+# 2026-11-29 — Continuous run stopped early; `APP-EXIT`, `FOUNDING-PREY`, `FE-MEM-1` merged; `FE-MEM-2` CI fixed & `STATE-SYNC r12`
+
+- **Merged into trunk (`283bd659`, `5` PRs since `r11` base `aeb51835`):** `#343` `STATE-SYNC r11` (`89be4447`), `#345` `FE-MEM-1` (`9cd872cf`), `#344` `APP-EXIT` (`b93cff07`), `#346` `FOUNDING-PREY` (`d490cbfe`), `#347` `determinism` timeout `45 -> 75` min (`283bd659`). Details: [STATE §3.00 "Done 2026-11-28"](docs/planning/STATE_OF_THE_PROJECT.md#done-2026-11-28-merged-into-featecological-selection).
+- **Run ended:** the owner stopped the continuous run on `2026-11-29` (~`19:00 ICT`); the Gemini workers are idle and the lead works alone on the Mac.
+- **`#348` `FE-MEM-2`:** anima-case's MISMATCH reproduced only under Node 22 (CI), not Node 24. TurboFan left 28 hot calls un-inlined in the pose loop and boxed every double argument; `8a55384c` writes three's formulas inline (bit-identical, pinned by a new test with negative controls). Burst ratio `0.303 -> 0.121` (Node 22), threshold unchanged; `Frontend` green. `WorldShowcase` budget `175 -> 177 KiB` (`+1,008 B`).
+- **`#349` `EMIT-BUDGET`:** reviewed `VERIFIED WITH NITS`; the lead applied the two must-fixes (`emit.rs` anchors; `SegmentState` is `19` f32, so `92 B/segment`, `10.02 MB/s` at `1,000` agents) in `7aa5ac96`. Owner slots `EB-D1..D4` open.
+- **`#350`:** 0.9.0 known limitations updated with the merges above and the published `v0.9.0-internal` tile pack.
+
 # 2026-11-27 (Update 3) — `WV2-6` Iris Xe Gate `PASS with flags` (`#341` / `#342`), `#291` All Checks Green, Open Release-Path Defects & `STATE-SYNC r11`
 
 - **Merged into trunk (`aeb51835`, `3` PRs since `r10` base `06e2217c`):**
