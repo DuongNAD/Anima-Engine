@@ -1003,7 +1003,8 @@ Quy tắc ghi:
 - **Triệu chứng:** khi cây làm việc không có thay đổi nào dưới `src-tauri/**/tests/` (ví dụ: kiểm tra lại một trạng thái ĐÃ commit, hoặc diff chỉ chạm tài liệu/nguồn), `grep -E "$GUARD_RE"` trong pipeline của `GUARD_DIRS` không khớp dòng nào → exit 1. Với `set -o pipefail` + `set -e` và pipeline KHÔNG có `|| true` (khác mọi pipeline khác trong cùng script), phép gán thất bại và script thoát ngay với mã 1, **trước cả luật 2**, không in `TU CHỐI` và cũng không bao giờ tới được `QUA CONG`. Hệ quả: cổng chống gian lận không thể phán "đạt" cho bất kỳ công việc nào mà diff của nó không kèm file test mới — kể cả các việc hợp lệ như sửa tài liệu hay commit lại file nguồn bị thiếu.
 - **Tái hiện:** commit sạch toàn bộ thay đổi (hoặc đứng ở HEAD sau 893098b) rồi chạy `just verify` → exit 1, stdout/stderr rỗng. So sánh: trước khi commit, cùng lệnh in `TU CHỐI: ...` bình thường vì law 1 chặn sớm trước dòng 41.
 - **Đề xuất sửa (cho chủ dự án — `scripts/` nằm ngoài vùng ghi của agent):** thêm `|| true` cho phép gán ở dòng 41, giống cách đã làm với `CHANGED`/`BAD`/`NONKIT`; hoặc đổi thành `grep ... | sed ... | sort -u || true`. Không thay đổi ngữ nghĩa luật nào.
-- **Trạng thái:** OPEN
+- **Test khoá lại:** `tests/frontend/verifyGate.test.ts::verify.sh: a diff with no test file (F-024)`
+- **Trạng thái:** FIXED (PR `#104`, `e490bfa4`)
 - **Đối chiếu thân cây (2026-11-24, `cf3fb24a`):** PR `#104` đã merge (`e490bfa4` / `b8d1fa7`, 2026-11-17T08:56:19Z): `scripts/verify.sh:43` đã thêm `|| true` với chú thích `(F-024)` ở `:41-42`; giữ nguyên `OPEN` do chưa có unit test tự động cho `scripts/verify.sh`.
 
 ### F-018 — Sinh thái không nối vào chọn lọc: cả crate có đúng một fitness và nó là quãng đường
@@ -1356,7 +1357,7 @@ Quy tắc ghi:
 - **Test khoá lại:** không áp dụng được (script thuộc hardening kit, cấm sửa theo
   AGENTS.md; cần người sở hữu kit sửa bằng cách thêm `|| true` hoặc xử lý rỗng
   tường minh trước khi gán `GUARD_DIRS`).
-- **Trạng thái:** OPEN
+- **Trạng thái:** FIXED (PR `#104`, `e490bfa4`; trùng F-024, test khoá lại ghi ở đó)
 - **Đối chiếu thân cây (2026-11-24, `cf3fb24a`):** trùng với [F-024]; PR `#104` đã merge (`e490bfa4` / `b8d1fa7`) thêm `|| true` vào `GUARD_DIRS` tại `scripts/verify.sh:43`; giữ nguyên `OPEN` do chưa có unit test tự động cho `scripts/verify.sh`.
 
 ### F-001 — MAP-Elites chọn cha mẹ trên HashMap nên sim không tái lập được
