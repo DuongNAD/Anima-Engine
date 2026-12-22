@@ -716,7 +716,7 @@ function getFeatureSeparationSlice(wt, sliceKind) {
   const step = getWorkflowStep(
     wt,
     '.github/workflows/ci.yml',
-    'rust',
+    'rust-clippy-desktop',
     'Default build excludes Neo4j, the WebSocket stack, Burn/WGPU and anima-worldgen',
   );
   const lines = step.run.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
@@ -740,7 +740,7 @@ function getFeatureSeparationSlice(wt, sliceKind) {
 
 function getFrontendStepsMatching(wt, pattern) {
   const steps = extractWorkflowSteps(readFileSync(join(wt, '.github/workflows/ci.yml'), 'utf8'));
-  return steps.filter((s) => s.job === 'frontend' && typeof s.run === 'string' && pattern.test(s.run));
+  return steps.filter((s) => s.job.startsWith('frontend-') && typeof s.run === 'string' && pattern.test(s.run));
 }
 
 function getFrontendChainCommand(wt, pattern) {
@@ -751,8 +751,8 @@ function getFrontendChainCommand(wt, pattern) {
   return matched.map((s) => formatWorkflowCommandDisplay(s.run)).join(' && ');
 }
 
-function extractProfileFromStep(wt, stepName) {
-  const step = getWorkflowStep(wt, '.github/workflows/ci.yml', 'rust', stepName);
+function extractProfileFromStep(wt, jobId, stepName) {
+  const step = getWorkflowStep(wt, '.github/workflows/ci.yml', jobId, stepName);
   const match = step.run.match(/--profile(?:=|\s+)([^\s]+)/);
   return match ? match[1] : null;
 }
@@ -773,7 +773,7 @@ const POLICY_TEST_TARGETS = [
 ];
 
 function extractCiCargoTestFeatures(wt) {
-  const step = getWorkflowStep(wt, '.github/workflows/ci.yml', 'rust', 'cargo test');
+  const step = getWorkflowStep(wt, '.github/workflows/ci.yml', 'rust-tests-desktop', 'cargo test');
   const cargoLine = step.run.split(/\r?\n/).find((l) => /^\s*cargo test\b/.test(l));
   if (!cargoLine) {
     throw new Error('Could not locate `cargo test` line in .github/workflows/ci.yml rust job');
@@ -797,7 +797,7 @@ function extractCiWorldgenFeatures(wt) {
   const step = getWorkflowStep(
     wt,
     '.github/workflows/ci.yml',
-    'rust',
+    'rust-tests-worldgen',
     'cargo test (anima-worldgen CPU reader/generate/bake)',
   );
   const cargoLine = step.run.split(/\r?\n/).find((l) => /^\s*cargo test\b/.test(l));
@@ -969,18 +969,18 @@ export const GATES = [
   },
   {
     id: 'check_test_targets_unscheduled',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'No test target ran zero tests').source,
-    ciCommand: `[harness-assembled: 12 policy targets] ${getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'No test target ran zero tests').command}`,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-tests-desktop', 'No test target ran zero tests').source,
+    ciCommand: `[harness-assembled: 12 policy targets] ${getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-tests-desktop', 'No test target ran zero tests').command}`,
     faultSummary: 'Drop `--features desktop` from `cargo test` in `.github/workflows/ci.yml:184`',
     patch: 'check_test_targets_unscheduled.patch',
     cleanKey: 'check_test_targets:from_ci',
     needsCargo: (ctx, isClean) => (isClean ? !ctx.captures.clean_ci_from_ci : !ctx.captures.unscheduled),
     runClean(wt, tmpBase, ctx) {
-      const profile = extractProfileFromStep(wt, 'No test target ran zero tests');
+      const profile = extractProfileFromStep(wt, 'rust-tests-desktop', 'No test target ran zero tests');
       return runCheckTestTargetsFromCi(wt, tmpBase, ctx, profile, 'clean_ci_from_ci');
     },
     run(wt, tmpBase, ctx) {
-      const profile = extractProfileFromStep(wt, 'No test target ran zero tests');
+      const profile = extractProfileFromStep(wt, 'rust-tests-desktop', 'No test target ran zero tests');
       return runCheckTestTargetsFromCi(wt, tmpBase, ctx, profile, 'unscheduled');
     },
     matchers: [/profile "desktop" enables "networking", so tests\/adversarial_challenger_tests\.rs must run/],
@@ -1007,8 +1007,8 @@ export const GATES = [
   },
   {
     id: 'ci_licenses_complete',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'Third-party licence texts are current and complete').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'Third-party licence texts are current and complete').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-compliance', 'Third-party licence texts are current and complete').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-compliance', 'Third-party licence texts are current and complete').command,
     faultSummary:
       'Remove `utf8-chars@3.0.7` election from `licensing/upstream/sources.json` and regenerate `licensing/` (`ci.yml` step "current and complete" omits `--require-complete`)',
     patch: 'check_licenses_complete.patch',
@@ -1018,7 +1018,7 @@ export const GATES = [
     needsNodeModules: true,
     runClean(wt) {
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'rust', 'Third-party licence texts are current and complete').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'rust-compliance', 'Third-party licence texts are current and complete').run,
         wt,
         cargoEnv(),
       );
@@ -1031,7 +1031,7 @@ export const GATES = [
       }
       ensureSafeAnimaCargo();
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'rust', 'Third-party licence texts are current and complete').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'rust-compliance', 'Third-party licence texts are current and complete').run,
         wt,
         env,
       );
@@ -1095,8 +1095,8 @@ export const GATES = [
   // ---- Gates > 30 min per fault (runtime measured once on clean tree) -----------------------
   {
     id: 'cargo_test_desktop_full',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'cargo test').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'cargo test').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-tests-desktop', 'cargo test').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-tests-desktop', 'cargo test').command,
     faultSummary: 'Full all-target desktop test run per fault exceeds 30 min budget (targeted suites below cover faults)',
     patch: null,
     staticResult: {
@@ -1137,38 +1137,38 @@ export const GATES = [
   },
   {
     id: 'cargo_fmt',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'cargo fmt --check').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'cargo fmt --check').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-fmt', 'cargo fmt --check').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-fmt', 'cargo fmt --check').command,
     faultSummary: 'Misformat `anima_engine_lib::run( );` in `src-tauri/src/main.rs`',
     patch: 'cargo_fmt.patch',
     needsCargo: true,
     run(wt) {
-      return runShell(getWorkflowStep(wt, '.github/workflows/ci.yml', 'rust', 'cargo fmt --check').run, join(wt, 'src-tauri'), cargoEnv());
+      return runShell(getWorkflowStep(wt, '.github/workflows/ci.yml', 'rust-fmt', 'cargo fmt --check').run, join(wt, 'src-tauri'), cargoEnv());
     },
     matchers: [/Diff in .*main\.rs/i, /anima_engine_lib::run\(\s+\)/],
   },
   {
     id: 'cargo_audit',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'cargo audit').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'cargo audit').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-audit', 'cargo audit').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-audit', 'cargo audit').command,
     faultSummary: 'Remove `RUSTSEC-2026-0367` exemption from `src-tauri/.cargo/audit.toml`',
     patch: 'cargo_audit.patch',
     needsCargo: true,
     run(wt) {
-      return runShell(getWorkflowStep(wt, '.github/workflows/ci.yml', 'rust', 'cargo audit').run, join(wt, 'src-tauri'), cargoEnv());
+      return runShell(getWorkflowStep(wt, '.github/workflows/ci.yml', 'rust-audit', 'cargo audit').run, join(wt, 'src-tauri'), cargoEnv());
     },
     matchers: [/ID:\s+RUSTSEC-2026-0367/],
   },
   {
     id: 'cargo_deny',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'cargo deny check').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'cargo deny check').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-deny', 'cargo deny check').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-deny', 'cargo deny check').command,
     faultSummary: 'Drop `"MIT"` from `licenses.allow` in `src-tauri/deny.toml`',
     patch: 'cargo_deny.patch',
     needsCargo: true,
     run(wt) {
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'rust', 'cargo deny check').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'rust-deny', 'cargo deny check').run,
         join(wt, 'src-tauri'),
         cargoEnv(),
       );
@@ -1177,14 +1177,14 @@ export const GATES = [
   },
   {
     id: 'cargo_clippy_desktop',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'cargo clippy --all-targets -D warnings').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'cargo clippy --all-targets -D warnings').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-clippy-desktop', 'cargo clippy --all-targets -D warnings').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-clippy-desktop', 'cargo clippy --all-targets -D warnings').command,
     faultSummary: 'Add `let unused_m2_fault = 1usize;` in `src-tauri/src/main.rs`',
     patch: 'cargo_clippy_desktop.patch',
     needsCargo: true,
     run(wt) {
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'rust', 'cargo clippy --all-targets -D warnings').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'rust-clippy-desktop', 'cargo clippy --all-targets -D warnings').run,
         join(wt, 'src-tauri'),
         cargoEnv(),
       );
@@ -1193,15 +1193,15 @@ export const GATES = [
   },
   {
     id: 'cargo_clippy_worldgen',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'cargo clippy (anima-worldgen CPU reader/generate/bake)').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'cargo clippy (anima-worldgen CPU reader/generate/bake)').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-clippy-worldgen', 'cargo clippy (anima-worldgen CPU reader/generate/bake)').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-clippy-worldgen', 'cargo clippy (anima-worldgen CPU reader/generate/bake)').command,
     faultSummary:
       'Call disallowed `elevation_m.sin()` in `src-tauri/crates/anima-worldgen/src/lib.rs` (deterministic math ban)',
     patch: 'cargo_clippy_worldgen.patch',
     needsCargo: true,
     run(wt) {
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'rust', 'cargo clippy (anima-worldgen CPU reader/generate/bake)').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'rust-clippy-worldgen', 'cargo clippy (anima-worldgen CPU reader/generate/bake)').run,
         join(wt, 'src-tauri'),
         cargoEnv(),
       );
@@ -1249,8 +1249,8 @@ export const GATES = [
   },
   {
     id: 'ts_rs_parity',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'TypeScript IPC bindings match the Rust structs').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'TypeScript IPC bindings match the Rust structs').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-ipc-bindings', 'TypeScript IPC bindings match the Rust structs').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-ipc-bindings', 'TypeScript IPC bindings match the Rust structs').command,
     faultSummary: 'Add `#[ts(rename = "x_m2_fault")]` to `SegmentState::x` in `simulation_state.rs`',
     patch: 'ts_rs_parity.patch',
     needsCargo: true,
@@ -1258,7 +1258,7 @@ export const GATES = [
       const step = getWorkflowStep(
         wt,
         '.github/workflows/ci.yml',
-        'rust',
+        'rust-ipc-bindings',
         'TypeScript IPC bindings match the Rust structs',
       ).run;
       return runBash(`set -e\n${step}`, join(wt, 'src-tauri'), { ...cargoEnv(), GIT_PAGER: 'cat' });
@@ -1267,36 +1267,36 @@ export const GATES = [
   },
   {
     id: 'check_test_targets_empty',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'No test target ran zero tests').source,
-    ciCommand: `[harness-assembled: 12 policy targets] ${getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'No test target ran zero tests').command}`,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-tests-desktop', 'No test target ran zero tests').source,
+    ciCommand: `[harness-assembled: 12 policy targets] ${getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-tests-desktop', 'No test target ran zero tests').command}`,
     faultSummary: 'Add `#![cfg(any())]` at top of `src-tauri/tests/shared_domain_law_tests.rs`',
     patch: 'check_test_targets_empty.patch',
     cleanKey: 'check_test_targets:from_ci',
     needsCargo: (ctx, isClean) => (isClean ? !ctx.captures.clean_ci_from_ci : true),
     runClean(wt, tmpBase, ctx) {
-      const profile = extractProfileFromStep(wt, 'No test target ran zero tests');
+      const profile = extractProfileFromStep(wt, 'rust-tests-desktop', 'No test target ran zero tests');
       return runCheckTestTargetsFromCi(wt, tmpBase, ctx, profile, 'clean_ci_from_ci');
     },
     run(wt, tmpBase, ctx) {
-      const profile = extractProfileFromStep(wt, 'No test target ran zero tests');
+      const profile = extractProfileFromStep(wt, 'rust-tests-desktop', 'No test target ran zero tests');
       return runCheckTestTargetsFromCi(wt, tmpBase, ctx, profile, null);
     },
     matchers: [/test target "tests\/shared_domain_law_tests\.rs" compiled but ran zero tests/],
   },
   {
     id: 'check_test_targets_ignored',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'No test target ran zero tests').source,
-    ciCommand: `[harness-assembled: 12 policy targets] ${getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'No test target ran zero tests').command}`,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-tests-desktop', 'No test target ran zero tests').source,
+    ciCommand: `[harness-assembled: 12 policy targets] ${getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-tests-desktop', 'No test target ran zero tests').command}`,
     faultSummary: 'Add `#[ignore]` to `the_engine_reads_the_domain_crates_values_for_the_time_laws`',
     patch: 'check_test_targets_ignored.patch',
     cleanKey: 'check_test_targets:from_ci',
     needsCargo: (ctx, isClean) => (isClean ? !ctx.captures.clean_ci_from_ci : true),
     runClean(wt, tmpBase, ctx) {
-      const profile = extractProfileFromStep(wt, 'No test target ran zero tests');
+      const profile = extractProfileFromStep(wt, 'rust-tests-desktop', 'No test target ran zero tests');
       return runCheckTestTargetsFromCi(wt, tmpBase, ctx, profile, 'clean_ci_from_ci');
     },
     run(wt, tmpBase, ctx) {
-      const profile = extractProfileFromStep(wt, 'No test target ran zero tests');
+      const profile = extractProfileFromStep(wt, 'rust-tests-desktop', 'No test target ran zero tests');
       return runCheckTestTargetsFromCi(wt, tmpBase, ctx, profile, null);
     },
     matchers: [
@@ -1305,27 +1305,27 @@ export const GATES = [
   },
   {
     id: 'check_test_targets_unscheduled_profile',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'No test target ran zero tests').source,
-    ciCommand: `[harness-assembled: 12 policy targets] ${getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'No test target ran zero tests').command}`,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-tests-desktop', 'No test target ran zero tests').source,
+    ciCommand: `[harness-assembled: 12 policy targets] ${getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-tests-desktop', 'No test target ran zero tests').command}`,
     faultSummary:
       'Drop `--features desktop` from `cargo test` in `.github/workflows/ci.yml:184` (checked with CI step profile)',
     patch: 'check_test_targets_unscheduled.patch',
     cleanKey: 'check_test_targets:from_ci',
     needsCargo: (ctx, isClean) => (isClean ? !ctx.captures.clean_ci_from_ci : !ctx.captures.unscheduled),
     runClean(wt, tmpBase, ctx) {
-      const profile = extractProfileFromStep(wt, 'No test target ran zero tests');
+      const profile = extractProfileFromStep(wt, 'rust-tests-desktop', 'No test target ran zero tests');
       return runCheckTestTargetsFromCi(wt, tmpBase, ctx, profile, 'clean_ci_from_ci');
     },
     run(wt, tmpBase, ctx) {
-      const profile = extractProfileFromStep(wt, 'No test target ran zero tests');
+      const profile = extractProfileFromStep(wt, 'rust-tests-desktop', 'No test target ran zero tests');
       return runCheckTestTargetsFromCi(wt, tmpBase, ctx, profile, 'unscheduled');
     },
     matchers: [/profile "desktop" enables "networking", so tests\/adversarial_challenger_tests\.rs must run/],
   },
   {
     id: 'cargo_test_worldgen',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'cargo test (anima-worldgen CPU reader/generate/bake)').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'cargo test (anima-worldgen CPU reader/generate/bake)').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-tests-worldgen', 'cargo test (anima-worldgen CPU reader/generate/bake)').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-tests-worldgen', 'cargo test (anima-worldgen CPU reader/generate/bake)').command,
     faultSummary: 'Invert `LITHOLOGY_CLASS_COUNT` assertion (`6 -> 99`) in `src-tauri/crates/anima-worldgen/src/lib.rs`',
     patch: 'cargo_test_worldgen.patch',
     needsCargo: true,
@@ -1333,7 +1333,7 @@ export const GATES = [
       const step = getWorkflowStep(
         wt,
         '.github/workflows/ci.yml',
-        'rust',
+        'rust-tests-worldgen',
         'cargo test (anima-worldgen CPU reader/generate/bake)',
       ).run;
       return runBash(step, join(wt, 'src-tauri'), cargoEnv());
@@ -1342,36 +1342,36 @@ export const GATES = [
   },
   {
     id: 'check_test_targets_worldgen_unscheduled',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'No anima-worldgen test target ran zero tests').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'No anima-worldgen test target ran zero tests').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-tests-worldgen', 'No anima-worldgen test target ran zero tests').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-tests-worldgen', 'No anima-worldgen test target ran zero tests').command,
     faultSummary: 'Drop `generate,bake` features from `cargo test -p anima-worldgen` in `.github/workflows/ci.yml:199`',
     patch: 'check_test_targets_worldgen_unscheduled.patch',
     cleanKey: 'check_test_targets:worldgen-cpu',
     needsCargo: (ctx, isClean) => (isClean ? !ctx.captures.clean_worldgen : true),
     runClean(wt, tmpBase, ctx) {
-      const profile = extractProfileFromStep(wt, 'No anima-worldgen test target ran zero tests');
+      const profile = extractProfileFromStep(wt, 'rust-tests-worldgen', 'No anima-worldgen test target ran zero tests');
       return runWorldgenTestTargetsFromCi(wt, tmpBase, ctx, profile, 'clean_worldgen');
     },
     run(wt, tmpBase, ctx) {
-      const profile = extractProfileFromStep(wt, 'No anima-worldgen test target ran zero tests');
+      const profile = extractProfileFromStep(wt, 'rust-tests-worldgen', 'No anima-worldgen test target ran zero tests');
       return runWorldgenTestTargetsFromCi(wt, tmpBase, ctx, profile, null);
     },
     matchers: [/profile "worldgen-cpu" enables "generate", so tests\/wv2_1a_tectonic_tests\.rs must run/],
   },
   {
     id: 'check_test_targets_worldgen_empty',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'No anima-worldgen test target ran zero tests').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'No anima-worldgen test target ran zero tests').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-tests-worldgen', 'No anima-worldgen test target ran zero tests').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-tests-worldgen', 'No anima-worldgen test target ran zero tests').command,
     faultSummary: 'Add `#![cfg(any())]` at top of `src-tauri/crates/anima-worldgen/tests/wv2_1a_tectonic_tests.rs`',
     patch: 'check_test_targets_worldgen_empty.patch',
     cleanKey: 'check_test_targets:worldgen-cpu',
     needsCargo: (ctx, isClean) => (isClean ? !ctx.captures.clean_worldgen : true),
     runClean(wt, tmpBase, ctx) {
-      const profile = extractProfileFromStep(wt, 'No anima-worldgen test target ran zero tests');
+      const profile = extractProfileFromStep(wt, 'rust-tests-worldgen', 'No anima-worldgen test target ran zero tests');
       return runWorldgenTestTargetsFromCi(wt, tmpBase, ctx, profile, 'clean_worldgen');
     },
     run(wt, tmpBase, ctx) {
-      const profile = extractProfileFromStep(wt, 'No anima-worldgen test target ran zero tests');
+      const profile = extractProfileFromStep(wt, 'rust-tests-worldgen', 'No anima-worldgen test target ran zero tests');
       return runWorldgenTestTargetsFromCi(wt, tmpBase, ctx, profile, null);
     },
     matchers: [/test target "tests\/wv2_1a_tectonic_tests\.rs" compiled but ran zero tests/],
@@ -1523,8 +1523,8 @@ export const GATES = [
   },
   {
     id: 'check_licenses',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'Third-party licence texts are current and complete').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'Third-party licence texts are current and complete').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-compliance', 'Third-party licence texts are current and complete').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-compliance', 'Third-party licence texts are current and complete').command,
     faultSummary: 'Flip 1 hex char in `sourceSha256` inside `licensing/third-party-index.json`',
     patch: 'check_licenses.patch',
     cleanKey: 'npm run check:licenses',
@@ -1533,7 +1533,7 @@ export const GATES = [
     needsNodeModules: true,
     run(wt) {
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'rust', 'Third-party licence texts are current and complete').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'rust-compliance', 'Third-party licence texts are current and complete').run,
         wt,
         cargoEnv(),
       );
@@ -1542,8 +1542,8 @@ export const GATES = [
   },
   {
     id: 'check_sbom',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'SBOM is current with the shipped dependency graph').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'SBOM is current with the shipped dependency graph').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-compliance', 'SBOM is current with the shipped dependency graph').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-compliance', 'SBOM is current with the shipped dependency graph').command,
     faultSummary: 'Change `metadata.component.name` to `anima-engine-m2-fault` in `sbom.cdx.json`',
     patch: 'check_sbom.patch',
     windowsOnly: true,
@@ -1551,7 +1551,7 @@ export const GATES = [
     needsNodeModules: true,
     run(wt) {
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'rust', 'SBOM is current with the shipped dependency graph').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'rust-compliance', 'SBOM is current with the shipped dependency graph').run,
         wt,
         cargoEnv(),
       );
@@ -1560,14 +1560,14 @@ export const GATES = [
   },
   {
     id: 'check_sbom_schema',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'SBOM validates against the official CycloneDX 1.5 schema').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'SBOM validates against the official CycloneDX 1.5 schema').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-compliance', 'SBOM validates against the official CycloneDX 1.5 schema').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-compliance', 'SBOM validates against the official CycloneDX 1.5 schema').command,
     faultSummary: 'Add `metadata.timestamp` disallowed by CycloneDX 1.5 strict check in `sbom.cdx.json`',
     patch: 'check_sbom_schema.patch',
     needsNodeModules: true,
     run(wt) {
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'rust', 'SBOM validates against the official CycloneDX 1.5 schema').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'rust-compliance', 'SBOM validates against the official CycloneDX 1.5 schema').run,
         wt,
       );
     },
@@ -1575,8 +1575,8 @@ export const GATES = [
   },
   {
     id: 'check_notice',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'NOTICE is current with the shipped dependency graph').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'NOTICE is current with the shipped dependency graph').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-compliance', 'NOTICE is current with the shipped dependency graph').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-compliance', 'NOTICE is current with the shipped dependency graph').command,
     faultSummary: 'Delete `- **Rust — ... crates.**` bullet from `NOTICE`',
     patch: 'check_notice.patch',
     windowsOnly: true,
@@ -1584,7 +1584,7 @@ export const GATES = [
     needsNodeModules: true,
     run(wt) {
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'rust', 'NOTICE is current with the shipped dependency graph').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'rust-compliance', 'NOTICE is current with the shipped dependency graph').run,
         wt,
         cargoEnv(),
       );
@@ -1593,14 +1593,14 @@ export const GATES = [
   },
   {
     id: 'check_flora_footprint',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'Declared flora footprints match the real geometry').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'Declared flora footprints match the real geometry').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-repo-graphs', 'Declared flora footprints match the real geometry').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-repo-graphs', 'Declared flora footprints match the real geometry').command,
     faultSummary: 'Change `FLORA_FOOTPRINT_UNIT_RADIUS[FloraType.Pine]` to `0.99` in `floraClearance.ts`',
     patch: 'check_flora_footprint.patch',
     needsNodeModules: true,
     run(wt) {
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'rust', 'Declared flora footprints match the real geometry').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'rust-repo-graphs', 'Declared flora footprints match the real geometry').run,
         wt,
       );
     },
@@ -1608,8 +1608,8 @@ export const GATES = [
   },
   {
     id: 'verify_dataflow',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'Module dependency graph matches dataflow.json').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust', 'Module dependency graph matches dataflow.json').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-repo-graphs', 'Module dependency graph matches dataflow.json').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'rust-repo-graphs', 'Module dependency graph matches dataflow.json').command,
     faultSummary: 'Insert invented `physics -> commands` edge into `dataflow.json`',
     patch: 'verify_dataflow.patch',
     needsCargo: true,
@@ -1617,7 +1617,7 @@ export const GATES = [
       const step = getWorkflowStep(
         wt,
         '.github/workflows/ci.yml',
-        'rust',
+        'rust-repo-graphs',
         'Module dependency graph matches dataflow.json',
       ).run;
       return runBash(`set -e\n${step}`, join(wt, 'src-tauri'), cargoEnv());
@@ -1628,14 +1628,14 @@ export const GATES = [
   // ---- Frontend, Hygiene, Docs & Policy Gates ----------------------------------------------
   {
     id: 'check_npm_audit',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'npm audit, root and tests (policy in scripts/npm_audit_policy.mjs)').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'npm audit, root and tests (policy in scripts/npm_audit_policy.mjs)').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-npm-audit', 'npm audit, root and tests (policy in scripts/npm_audit_policy.mjs)').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-npm-audit', 'npm audit, root and tests (policy in scripts/npm_audit_policy.mjs)').command,
     faultSummary: 'Add stale withdrawn exemption `GHSA-fc5q-39xc-vjpf` to `scripts/npm_audit_policy.mjs`',
     patch: 'check_npm_audit.patch',
     needsNodeModules: true,
     run(wt) {
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend', 'npm audit, root and tests (policy in scripts/npm_audit_policy.mjs)').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend-npm-audit', 'npm audit, root and tests (policy in scripts/npm_audit_policy.mjs)').run,
         wt,
       );
     },
@@ -1643,14 +1643,14 @@ export const GATES = [
   },
   {
     id: 'check_text_hygiene',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'No raw control bytes in tracked source').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'No raw control bytes in tracked source').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-hygiene', 'No raw control bytes in tracked source').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-hygiene', 'No raw control bytes in tracked source').command,
     faultSummary: 'Embed NUL byte `\\x00` inside `scripts/npm_audit_policy.mjs` via binary patch',
     patch: 'check_text_hygiene.patch',
     needsNodeModules: true,
     run(wt) {
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend', 'No raw control bytes in tracked source').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend-hygiene', 'No raw control bytes in tracked source').run,
         wt,
       );
     },
@@ -1658,14 +1658,14 @@ export const GATES = [
   },
   {
     id: 'check_root_hygiene',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'Repository root holds only reviewed entries').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'Repository root holds only reviewed entries').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-hygiene', 'Repository root holds only reviewed entries').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-hygiene', 'Repository root holds only reviewed entries').command,
     faultSummary: 'Add unreviewed `unreviewed_m2_fault.txt` at repository root',
     patch: 'check_root_hygiene.patch',
     needsNodeModules: true,
     run(wt) {
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend', 'Repository root holds only reviewed entries').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend-hygiene', 'Repository root holds only reviewed entries').run,
         wt,
       );
     },
@@ -1673,14 +1673,14 @@ export const GATES = [
   },
   {
     id: 'check_e2',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'E2 artifacts match the committed preregistration').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'E2 artifacts match the committed preregistration').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-prereg', 'E2 artifacts match the committed preregistration').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-prereg', 'E2 artifacts match the committed preregistration').command,
     faultSummary: 'Alter `control_mean` in `artifacts/experiments/e2-evolved-brain-default/effects.json`',
     patch: 'check_e2.patch',
     needsNodeModules: true,
     run(wt) {
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend', 'E2 artifacts match the committed preregistration').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend-prereg', 'E2 artifacts match the committed preregistration').run,
         wt,
       );
     },
@@ -1688,15 +1688,15 @@ export const GATES = [
   },
   {
     id: 'check_e3',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'E3 artifacts match the committed preregistration').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'E3 artifacts match the committed preregistration').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-prereg', 'E3 artifacts match the committed preregistration').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-prereg', 'E3 artifacts match the committed preregistration').command,
     faultSummary:
       'Alter `residual` for seed `731001` in `artifacts/experiments/e3-productivity-gradient-body-mass/confirmation/effects.json`',
     patch: 'check_e3.patch',
     needsNodeModules: false,
     run(wt) {
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend', 'E3 artifacts match the committed preregistration').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend-prereg', 'E3 artifacts match the committed preregistration').run,
         wt,
       );
     },
@@ -1704,14 +1704,14 @@ export const GATES = [
   },
   {
     id: 'npm_lint',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'npm run lint').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'npm run lint').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-lint', 'npm run lint').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-lint', 'npm run lint').command,
     faultSummary: 'Add empty statement `if (Boolean(1)) {}` to `src/main.tsx`',
     patch: 'npm_lint.patch',
     needsNodeModules: true,
     run(wt) {
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend', 'npm run lint').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend-lint', 'npm run lint').run,
         wt,
       );
     },
@@ -1719,14 +1719,14 @@ export const GATES = [
   },
   {
     id: 'eslint_ratchet',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'ESLint warning ratchet').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'ESLint warning ratchet').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-lint', 'ESLint warning ratchet').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-lint', 'ESLint warning ratchet').command,
     faultSummary: 'Add `export const _m2AnyFault: any = 1;` to `src/main.tsx`',
     patch: 'eslint_ratchet.patch',
     needsNodeModules: true,
     run(wt) {
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend', 'ESLint warning ratchet').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend-lint', 'ESLint warning ratchet').run,
         wt,
       );
     },
@@ -1734,14 +1734,14 @@ export const GATES = [
   },
   {
     id: 'typecheck_tests',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'Typecheck the tests/ package').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'Typecheck the tests/ package').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-typecheck', 'Typecheck the tests/ package').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-typecheck', 'Typecheck the tests/ package').command,
     faultSummary: "Add `export const _m2TypeFault: number = 'bad';` to `tests/frontend/mapManifestEvidence.test.ts`",
     patch: 'typecheck_tests.patch',
     needsNodeModules: true,
     run(wt) {
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend', 'Typecheck the tests/ package').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend-typecheck', 'Typecheck the tests/ package').run,
         wt,
       );
     },
@@ -1749,14 +1749,14 @@ export const GATES = [
   },
   {
     id: 'vitest_src',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'npm run test (src suite)').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'npm run test (src suite)').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-unit', 'npm run test (src suite)').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-unit', 'npm run test (src suite)').command,
     faultSummary: 'Break `FLORA_COLLIDER_BASE_RADIUS` assertion in `src/__tests__/floraClearance.test.ts`',
     patch: 'vitest_src.patch',
     needsNodeModules: true,
     run(wt) {
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend', 'npm run test (src suite)').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend-unit', 'npm run test (src suite)').run,
         wt,
       );
     },
@@ -1764,14 +1764,14 @@ export const GATES = [
   },
   {
     id: 'vitest_tests',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'npm run test:frontend (tests/ suite)').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'npm run test:frontend (tests/ suite)').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-tests', 'npm run test:frontend (tests/ suite)').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-tests', 'npm run test:frontend (tests/ suite)').command,
     faultSummary: 'Invert `expect(res.ok).toBe(false)` in `tests/frontend/mapManifestEvidence.test.ts`',
     patch: 'vitest_tests.patch',
     needsNodeModules: true,
     run(wt) {
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend', 'npm run test:frontend (tests/ suite)').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend-tests', 'npm run test:frontend (tests/ suite)').run,
         wt,
         { ...process.env, CI: 'true' },
       );
@@ -1780,14 +1780,14 @@ export const GATES = [
   },
   {
     id: 'npm_build',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'npm run build').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'npm run build').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-build', 'npm run build').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-build', 'npm run build').command,
     faultSummary: "Add `export const _m2BuildFault: number = 'bad';` to `src/main.tsx`",
     patch: 'npm_build.patch',
     needsNodeModules: true,
     run(wt) {
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend', 'npm run build').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend-build', 'npm run build').run,
         wt,
       );
     },
@@ -1795,21 +1795,21 @@ export const GATES = [
   },
   {
     id: 'check_bundle_closure',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'The committed npm distribution boundary matches a fresh build').source,
-    ciCommand: `npm run build && ${getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'The committed npm distribution boundary matches a fresh build').command}`,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-build', 'The committed npm distribution boundary matches a fresh build').source,
+    ciCommand: `npm run build && ${getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-build', 'The committed npm distribution boundary matches a fresh build').command}`,
     faultSummary: 'Import dev-only `ajv` into `src/main.tsx` so bundle closure shifts',
     patch: 'check_bundle_closure.patch',
     needsNodeModules: true,
     run(wt) {
       const buildRes = runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend', 'npm run build').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend-build', 'npm run build').run,
         wt,
       );
       if (buildRes.status !== 0) {
         return buildRes;
       }
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend', 'The committed npm distribution boundary matches a fresh build').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend-build', 'The committed npm distribution boundary matches a fresh build').run,
         wt,
       );
     },
@@ -1817,21 +1817,21 @@ export const GATES = [
   },
   {
     id: 'check_csp',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'CSP compatibility of the shipped artifacts').source,
-    ciCommand: `npm run build && ${getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'CSP compatibility of the shipped artifacts').command}`,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-build', 'CSP compatibility of the shipped artifacts').source,
+    ciCommand: `npm run build && ${getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-build', 'CSP compatibility of the shipped artifacts').command}`,
     faultSummary: 'Add external `<script src="https://example.com/m2-fault.js"></script>` to `index.html`',
     patch: 'check_csp.patch',
     needsNodeModules: true,
     run(wt) {
       const buildRes = runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend', 'npm run build').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend-build', 'npm run build').run,
         wt,
       );
       if (buildRes.status !== 0) {
         return buildRes;
       }
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend', 'CSP compatibility of the shipped artifacts').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend-build', 'CSP compatibility of the shipped artifacts').run,
         wt,
       );
     },
@@ -1839,21 +1839,21 @@ export const GATES = [
   },
   {
     id: 'check_bundle',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'Bundle budget and route split').source,
-    ciCommand: `npm run build && ${getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'Bundle budget and route split').command}`,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-build', 'Bundle budget and route split').source,
+    ciCommand: `npm run build && ${getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-build', 'Bundle budget and route split').command}`,
     faultSummary: 'Eagerly import `three` into dashboard root `src/App.tsx`',
     patch: 'check_bundle.patch',
     needsNodeModules: true,
     run(wt) {
       const buildRes = runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend', 'npm run build').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend-build', 'npm run build').run,
         wt,
       );
       if (buildRes.status !== 0) {
         return buildRes;
       }
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend', 'Bundle budget and route split').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend-build', 'Bundle budget and route split').run,
         wt,
       );
     },
@@ -1861,14 +1861,14 @@ export const GATES = [
   },
   {
     id: 'check_e2e_specs',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'E2E spec list matches what test:e2e schedules').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'E2E spec list matches what test:e2e schedules').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-e2e', 'E2E spec list matches what test:e2e schedules').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-e2e', 'E2E spec list matches what test:e2e schedules').command,
     faultSummary: 'Narrow `tests/package.json` `test:e2e` script to `e2e/console_hygiene.spec.ts`',
     patch: 'check_e2e_specs.patch',
     needsNodeModules: true,
     run(wt) {
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend', 'E2E spec list matches what test:e2e schedules').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend-e2e', 'E2E spec list matches what test:e2e schedules').run,
         wt,
       );
     },
@@ -1876,14 +1876,14 @@ export const GATES = [
   },
   {
     id: 'playwright_e2e',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'npm run test:e2e (Playwright)').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'npm run test:e2e (Playwright)').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-e2e', 'npm run test:e2e (Playwright)').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-e2e', 'npm run test:e2e (Playwright)').command,
     faultSummary: 'Change `expect(owned.length).toBe(0)` to `.toBe(999)` in `tests/e2e/console_hygiene.spec.ts`',
     patch: 'playwright_e2e.patch',
     needsNodeModules: true,
     run(wt) {
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend', 'npm run test:e2e (Playwright)').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend-e2e', 'npm run test:e2e (Playwright)').run,
         wt,
       );
     },
@@ -1891,14 +1891,14 @@ export const GATES = [
   },
   {
     id: 'check_docs_links',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'Docs link check').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'Docs link check').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-docs', 'Docs link check').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-docs', 'Docs link check').command,
     faultSummary: 'Append broken markdown link labeled `m2-broken` targeting `./m2-missing-target.md` to `docs/README.md`',
     patch: 'check_docs_links.patch',
     needsNodeModules: true,
     run(wt) {
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend', 'Docs link check').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend-docs', 'Docs link check').run,
         wt,
       );
     },
@@ -1906,14 +1906,14 @@ export const GATES = [
   },
   {
     id: 'check_docs_metadata',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'Docs metadata check').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'Docs metadata check').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-docs', 'Docs metadata check').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-docs', 'Docs metadata check').command,
     faultSummary: 'Set `status: invalid-m2` in `docs/README.md` front matter',
     patch: 'check_docs_metadata.patch',
     needsNodeModules: true,
     run(wt) {
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend', 'Docs metadata check').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend-docs', 'Docs metadata check').run,
         wt,
       );
     },
@@ -1921,14 +1921,14 @@ export const GATES = [
   },
   {
     id: 'check_ipc_reference',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'IPC reference check').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'IPC reference check').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-docs', 'IPC reference check').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-docs', 'IPC reference check').command,
     faultSummary: 'Insert nonexistent `m2_ghost_cmd` row in `docs/reference/IPC_CONTRACT.md`',
     patch: 'check_ipc_reference.patch',
     needsNodeModules: true,
     run(wt) {
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend', 'IPC reference check').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend-docs', 'IPC reference check').run,
         wt,
       );
     },
@@ -1936,15 +1936,15 @@ export const GATES = [
   },
   {
     id: 'check_ipc_arg_case',
-    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'Frontend invoke argument case matches Rust tauri commands').source,
-    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend', 'Frontend invoke argument case matches Rust tauri commands').command,
+    source: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-invoke', 'Frontend invoke argument case matches Rust tauri commands').source,
+    ciCommand: getWorkflowCommandLine(REPO_ROOT, '.github/workflows/ci.yml', 'frontend-invoke', 'Frontend invoke argument case matches Rust tauri commands').command,
     faultSummary:
       'Add `invoke("save_simulation_state", { file_path })` (snake_case) helper in `src/components/Landscape/utils/worldCache.ts`',
     patch: 'check_ipc_arg_case.patch',
     needsNodeModules: true,
     run(wt) {
       return runShell(
-        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend', 'Frontend invoke argument case matches Rust tauri commands').run,
+        getWorkflowStep(wt, '.github/workflows/ci.yml', 'frontend-invoke', 'Frontend invoke argument case matches Rust tauri commands').run,
         wt,
       );
     },

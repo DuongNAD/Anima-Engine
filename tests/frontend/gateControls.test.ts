@@ -448,8 +448,8 @@ describe('gate_controls — clean-tree baseline, matcher-verified CATCHES, & reg
     const ciSteps = extractWorkflowSteps(
       readFileSync(join(REPO_ROOT, '.github', 'workflows', 'ci.yml'), 'utf8'),
     ) as Array<{ job: string; name: string | null; run: string | null }>;
-    expect(ciSteps.some((s) => s.job === 'frontend' && s.run?.includes('npm run check:ipc'))).toBe(true);
-    expect(ciSteps.some((s) => s.job === 'frontend' && s.run?.includes('npm run check:e3'))).toBe(true);
+    expect(ciSteps.some((s) => s.job === 'frontend-invoke' && s.run?.includes('npm run check:ipc'))).toBe(true);
+    expect(ciSteps.some((s) => s.job === 'frontend-prereg' && s.run?.includes('npm run check:e3'))).toBe(true);
 
     const rngStep = getWorkflowStep(
       REPO_ROOT,
