@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, lazy, Suspense } from "react";
+import { useEffect, useState, useRef, lazy, memo, Suspense } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import PixiViewport from "./PixiViewport";
 import { EcosystemPanel } from "./components/EcosystemPanel";
@@ -26,8 +26,13 @@ const RabbitVisualizer = lazy(() => import("../playground/RabbitVisualizer"));
 // `LandscapeShowcase`, a separate 160-cell scene with its own terrain generator and no relationship
 // to the simulation's world: the app therefore showed two different worlds and called both "the
 // map". `WorldShowcase` also carries `LiveAgents`, so the population is drawn where it lives.
-const LandscapeShowcase = lazy(() => import("./components/Landscape/WorldShowcase"));
-const Map2Showcase = lazy(() => import("./components/Map2/Map2Showcase"));
+//
+// Both are wrapped in `memo` (FE-MEM-3). They take no props, but without `memo` every `App` render
+// re-renders them, and `App` renders ~60-70 times a second while a simulation runs (`raycast-update`
+// and `simulation-tick` at 30 Hz, `pheromone-update` at 10 Hz). For `WorldShowcase` that means
+// re-reconciling the whole R3F scene JSX for state the 3D view never reads.
+const LandscapeShowcase = memo(lazy(() => import("./components/Landscape/WorldShowcase")));
+const Map2Showcase = memo(lazy(() => import("./components/Map2/Map2Showcase")));
 const ResearchDashboard = lazy(() => import("./components/ResearchDashboard").then((m) => ({ default: m.ResearchDashboard })));
 
 // Matches the "Bảng đo lường từ xa (5 Agents đầu tiên)" panel heading so 1,000+ simulated agents
@@ -125,6 +130,18 @@ export function App() {
 
 
   const lastHierarchiesUpdateRef = useRef<number>(0);
+  /**
+   * The newest `simulation-tick` fields that only the 2D view reads (`environmentalState`,
+   * `headDirections`, `hierarchies`, `rootSegments`). While a full-screen view replaces the 2D view
+   * they are kept here instead of being set as state, and copied into state when the 2D view returns,
+   * so a paused simulation still shows its last tick (FE-MEM-3).
+   */
+  const latestTickRef = useRef<{
+    segments: SegmentState[];
+    environmentalState?: EnvironmentalState;
+    headDirections?: Record<number, [number, number, number] | undefined>;
+  } | null>(null);
+  const twoDViewVisibleRef = useRef<boolean>(true);
   const projectionRef = useRef<"xy" | "xz">("xy");
 
   const [mapElitesGrid, setMapElitesGrid] = useState<MapElitesGridState>({
@@ -462,6 +479,8 @@ export function App() {
     "simulation-tick",
     (event) => {
       let newSegments: SegmentState[] = [];
+      let environmental: EnvironmentalState | undefined;
+      let dirs: Record<number, [number, number, number] | undefined> | undefined;
       if (Array.isArray(event.payload)) {
         newSegments = event.payload;
       } else if (event.payload && typeof event.payload === 'object') {
@@ -469,7 +488,7 @@ export function App() {
           newSegments = event.payload.segments;
         }
         if (event.payload.environmental_state) {
-          setEnvironmentalState(event.payload.environmental_state);
+          environmental = event.payload.environmental_state;
         }
         // `head_directions` is a Rust `HashMap<u32, [f32; 3]>`, which serde encodes as a JSON
         // OBJECT keyed by agent id — never an array. The old guard here was
@@ -479,20 +498,30 @@ export function App() {
         // contract removes (G1.4).
         const heads = event.payload.head_directions;
         if (heads && typeof heads === 'object' && !Array.isArray(heads)) {
-          const dirs: Record<number, [number, number, number] | undefined> = {};
+          dirs = {};
           for (const [agentId, direction] of Object.entries(heads)) {
             // Object keys arrive as strings even though the map is keyed by number.
             if (Array.isArray(direction) && direction.length === 3) {
               dirs[Number(agentId)] = direction as [number, number, number];
             }
           }
-          setHeadDirections(dirs);
         }
       }
 
       const safeSegments = newSegments.filter(
         (seg): seg is SegmentState => seg !== null && seg !== undefined && typeof seg === 'object'
       );
+      latestTickRef.current = {
+        segments: safeSegments,
+        environmentalState: environmental ?? latestTickRef.current?.environmentalState,
+        headDirections: dirs ?? latestTickRef.current?.headDirections,
+      };
+      // Nothing below is drawn while a full-screen view replaces the 2D view; the tick waits in
+      // `latestTickRef` and is applied when the 2D view returns.
+      if (!twoDViewVisibleRef.current) return;
+
+      if (environmental) setEnvironmentalState(environmental);
+      if (dirs) setHeadDirections(dirs);
       const now = Date.now();
       if (now - lastHierarchiesUpdateRef.current >= 200) {
         const newHierarchies = buildAgentHierarchy(safeSegments);
@@ -505,6 +534,21 @@ export function App() {
     },
     (err) => setError(String(err))
   );
+
+  // The 2D view (Pixi viewport, environment list, agent telemetry) is the ternary's last branch.
+  const twoDViewVisible = !(showRabbitTest || showLandscape || showMap2 || showDashboard);
+  useEffect(() => {
+    twoDViewVisibleRef.current = twoDViewVisible;
+    if (!twoDViewVisible) return;
+    // Back on the 2D view: apply the newest tick that arrived while it was hidden.
+    const latest = latestTickRef.current;
+    if (!latest) return;
+    if (latest.environmentalState) setEnvironmentalState(latest.environmentalState);
+    if (latest.headDirections) setHeadDirections(latest.headDirections);
+    setHierarchies(buildAgentHierarchy(latest.segments));
+    setRootSegments(indexRootSegments(latest.segments));
+    lastHierarchiesUpdateRef.current = Date.now();
+  }, [twoDViewVisible]);
 
   const handleToggle = async () => {
     try {
